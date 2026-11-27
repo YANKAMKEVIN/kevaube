@@ -1,0 +1,58 @@
+import '@fontsource/cormorant-garamond/600.css';
+import '@fontsource/cormorant-garamond/700.css';
+import '@fontsource/cormorant-garamond/600-italic.css';
+import '@fontsource/nunito/600.css';
+import '@fontsource/nunito/700.css';
+import '@fontsource/nunito/800.css';
+import './style.css';
+import { App } from './game/app';
+import { loadIllustrations } from './ui/illustrations';
+import { forceEvent } from './core/events';
+import { serialize } from './core/save';
+import { findSpot } from './core/bot';
+import { BUILDINGS, type BuildingType } from './data/buildings';
+
+const canvas = document.getElementById('world') as HTMLCanvasElement;
+const app = new App(canvas);
+void loadIllustrations();
+
+/** Crochets pour les tests de bout en bout (sans effet sur le jeu normal). */
+declare global {
+  interface Window {
+    __kevaube?: unknown;
+  }
+}
+window.__kevaube = {
+  app,
+  get world() {
+    return app.world;
+  },
+  autoplay(on: boolean) {
+    app.autoplay = on;
+  },
+  turbo(days: number) {
+    app.turbo(days);
+  },
+  summary() {
+    const s = app.world.s;
+    return { tick: s.tick, pop: s.colonists.length, chapter: s.chapter, victory: s.victory, buildings: s.buildings.length, village: s.villageName, quality: app.renderer.quality, lastMs: app.renderer.lastMs };
+  },
+  forceEvent(id: string) {
+    return forceEvent(app.world, id);
+  },
+  serialize() {
+    return serialize(app.world);
+  },
+  /** Centre la caméra sur un bon emplacement et renvoie ses coordonnées écran (centre du bâtiment). */
+  suggestSpot(type: BuildingType) {
+    const spot = findSpot(app.world, type);
+    if (!spot) return null;
+    const d = BUILDINGS[type];
+    const cam = app.renderer.cam;
+    cam.x = spot.x + d.w / 2;
+    cam.y = spot.y + d.h / 2;
+    cam.clamp();
+    const p = cam.toScreen(spot.x + d.w / 2, spot.y + d.h / 2);
+    return { x: p.x, y: p.y, tx: spot.x, ty: spot.y };
+  },
+};

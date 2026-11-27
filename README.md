@@ -1,0 +1,89 @@
+# Kevaube — Chroniques d'un village au bout du monde
+
+Jeu de gestion de colonie, en français, jouable dans le navigateur (ordinateur et téléphone).
+
+Huit fondateurs, une charrette et un feu au fond d'une vallée. Les villageois vivent seuls : ils mangent, dorment, ont froid, tombent malades, s'aiment, ont des enfants, vieillissent et meurent. Vous ne les commandez pas un par un. Vous décidez de ce que le village bâtit, de qui y travaille et de ce qu'il découvre, puis vous les regardez faire face aux saisons.
+
+## Ce qu'il y a dans le jeu
+
+- **Une campagne de 12 chapitres** qui va du premier feu jusqu'à l'allumage du Grand Phare, une merveille bâtie en trois étapes. Comptez plusieurs heures de jeu : en difficulté « Rude », il faut 8 à 15 années de jeu pour en voir le bout. Après la victoire, la partie continue en mode libre.
+- **Des villageois autonomes.** Chacun a cinq besoins (faim, repos, chaleur, santé, humeur), des traits de caractère, des souvenirs qui pèsent sur son humeur, un foyer, un métier et une famille. Les enfants deviennent adultes, et les générations se succèdent.
+- **Quatre saisons qui changent tout.** Les champs ne poussent qu'en été. L'hiver apporte neige et grand froid, si bien qu'il faut prévoir bûches, manteaux et réserves.
+- **26 bâtiments et 14 ressources**, avec des chaînes de production : bois → bûches, grain → pain, fer → outils, cuir → manteaux.
+- **18 découvertes**, faites à l'école.
+- **13 événements** : loups, blizzard, fièvre, incendie, caravanes marchandes, aurores, fêtes…
+- **3 vallées** (Val d'Aube, Lac des Brumes, Hauts Plateaux) et **3 difficultés** (Douce, Rude, Implacable). Chaque partie se joue sur une carte générée.
+- **Direction artistique « conte nordique à l'aube ».** Tout est peint par le code : un sol en relief, des forêts qui changent de couleur selon la saison, la neige, la nuit avec des fenêtres éclairées, la météo. La musique est une harpe pentatonique et l'ambiance (vent, oiseaux) est synthétisée en direct.
+
+## Jouer
+
+```bash
+npm install
+npm run dev
+```
+
+Ajouter `?seed=42` à l'adresse fixe la vallée générée, ce qui permet de rejouer une partie à l'identique.
+
+Les commandes :
+
+| Action | Ordinateur | Téléphone |
+|---|---|---|
+| Se déplacer | glisser, ou flèches / ZQSD | glisser |
+| Zoomer | molette | pincer |
+| Bâtir | B, choisir, puis cliquer sur la carte | « Bâtir », choisir, toucher pour viser, puis toucher l'aperçu |
+| Vitesse | Espace (pause), 1 à 4 | boutons en haut à droite |
+| Annuler / Menu | Échap | ☰ |
+
+## Qualité et technique
+
+- **TypeScript strict** et modulaire. Le cœur de la simulation (`src/core`) est indépendant du rendu (`src/render`) et de l'interface (`src/ui`). Aucun fichier ne dépasse 650 lignes, et une règle ESLint l'impose.
+- **Simulation déterministe** à pas fixe (10 tics par seconde à vitesse ×1). Une même graine jouée avec les mêmes commandes donne exactement le même monde.
+- **Sauvegarde versionnée et robuste.** Elle utilise :
+  - une enveloppe JSON avec somme de contrôle ;
+  - des migrations successives (v1 → v2 → v3), toutes testées ;
+  - un nettoyage défensif des données ;
+  - une copie de secours automatique pour chaque emplacement ;
+  - 4 emplacements, dont la sauvegarde automatique à chaque aube ;
+  - un repli en mémoire si le stockage du navigateur est bloqué.
+
+  Une partie rechargée reprend au tic près.
+- **Performance mobile.**
+  - Le sol est pré-rendu par blocs de 16×16 cases, et les sprites de bâtiments et d'arbres sont mis en cache par palier de zoom.
+  - L'éclairage est calculé en demi-résolution.
+  - La qualité baisse toute seule si le rendu dépasse 14 ms.
+  - La densité de pixels est plafonnée selon la qualité.
+- **Tests automatisés (Vitest).** Ils couvrent :
+  - le générateur aléatoire et le bruit ;
+  - les cartes et la recherche de chemin ;
+  - le placement et l'accès aux entrées ;
+  - les besoins et la population ;
+  - les événements, le savoir et les chapitres ;
+  - la sauvegarde : migrations, corruption, copie de secours, quota plein ;
+  - **une campagne entière gagnée par le bot**.
+- **Parcours complet automatisé (Playwright)** : `npm run e2e` joue dans un vrai navigateur.
+  1. Il fonde un village et pose des bâtiments à la souris.
+  2. Il ouvre toutes les fenêtres, sauvegarde, puis laisse le bot jouer jusqu'à la victoire.
+  3. Il recharge la page, reprend la sauvegarde automatique et charge l'emplacement 1.
+  4. Il termine par un parcours tactile sur un écran de téléphone.
+
+  Les captures vont dans `e2e/out/`.
+- **CI bloquante** (`.github/workflows/ci.yml`). Elle enchaîne types, lint, tests, build et parcours navigateur. Le déploiement sur GitHub Pages n'a lieu que si tout est vert.
+
+```bash
+npm run ci          # tout ce que fait la CI, en local
+npx tsx scripts/sim.ts 42 900 val rude   # partie complète sans écran (équilibrage)
+```
+
+## Arborescence
+
+```
+src/core/     simulation : monde, colons, besoins, travail, construction, saisons, événements, sauvegarde, bot
+src/data/     bâtiments, ressources, découvertes, chapitres, noms
+src/render/   rendu Canvas 2D : caméra, sol, bâtiments, personnages, lumière, météo
+src/ui/       interface : barre d'état, chapitre, construction, fiches, fenêtres, écrans
+src/game/     boucle de jeu, entrées souris/tactile/clavier, stockage, conseils
+src/audio/    son synthétisé (WebAudio)
+tests/        tests Vitest
+e2e/          parcours complet Playwright
+scripts/      outils d'équilibrage sans écran
+```
