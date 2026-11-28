@@ -36,7 +36,7 @@ Les commandes :
 
 ## Qualité et technique
 
-- **TypeScript strict** et modulaire. Le cœur de la simulation (`src/core`) est indépendant du rendu (`src/render`) et de l'interface (`src/ui`). Aucun fichier ne dépasse 650 lignes, et une règle ESLint l'impose.
+- **TypeScript strict** et modulaire. Le cœur de la simulation (`src/core`) est indépendant du rendu (`src/render`) et de l'interface (`src/ui`). Aucun fichier ne dépasse 400 lignes, et une règle ESLint l'impose.
 - **Simulation déterministe** à pas fixe (10 tics par seconde à vitesse ×1). Une même graine jouée avec les mêmes commandes donne exactement le même monde.
 - **Sauvegarde versionnée et robuste.** Elle utilise :
   - une enveloppe JSON avec somme de contrôle ;
@@ -51,7 +51,9 @@ Les commandes :
   - Le sol est pré-rendu par blocs de 16×16 cases, et les sprites de bâtiments et d'arbres sont mis en cache par palier de zoom.
   - L'éclairage est calculé en demi-résolution.
   - La qualité baisse toute seule si le rendu dépasse 14 ms.
-  - La densité de pixels est plafonnée selon la qualité.
+  - La densité de pixels est plafonnée selon la qualité (2× au plus, même sur un écran 3×).
+  - Onglet caché : la boucle d'images s'arrête (ni simulation, ni rendu, ni son) et reprend sans rattrapage.
+  - Pas d'allocation inutile par image : conteneurs de tri réutilisés, projection caméra sans objet temporaire dans les boucles par case.
 - **Tests automatisés (Vitest).** Ils couvrent :
   - le générateur aléatoire et le bruit ;
   - les cartes et la recherche de chemin ;
@@ -59,14 +61,18 @@ Les commandes :
   - les besoins et la population ;
   - les événements, le savoir et les chapitres ;
   - la sauvegarde : migrations, corruption, copie de secours, quota plein ;
+  - les chantiers, les chemins et le Grand Phare ;
+  - les saisons : pousse des cultures, gel, neige, sécheresse ;
+  - la boucle de jeu : pas fixe, plafond de densité de pixels, qualité automatique, jalons de partie ;
   - **une campagne entière gagnée par le bot**.
 - **Parcours complet automatisé (Playwright)** : `npm run e2e` joue dans un vrai navigateur.
   1. Il fonde un village et pose des bâtiments à la souris.
-  2. Il ouvre toutes les fenêtres, sauvegarde, puis laisse le bot jouer jusqu'à la victoire.
+  2. Il trace un chemin à la souris, ouvre toutes les fenêtres, sauvegarde, puis laisse le bot jouer jusqu'à la victoire.
   3. Il recharge la page, reprend la sauvegarde automatique et charge l'emplacement 1.
-  4. Il termine par un parcours tactile sur un écran de téléphone.
+  4. Il vérifie qu'un onglet caché arrête la boucle, puis qu'elle reprend.
+  5. Il termine par un parcours tactile sur un écran de téléphone 3× (densité de pixels plafonnée).
 
-  Les captures vont dans `e2e/out/`.
+  Les captures vont dans `e2e/out/`. Variables utiles : `E2E_PORT` (port du serveur, 4321 par défaut), `E2E_SEED`, `E2E_MAX_DAYS`, `CHROMIUM_PATH`.
 - **CI bloquante** (`.github/workflows/ci.yml`). Elle enchaîne types, lint, tests, build et parcours navigateur. Le déploiement sur GitHub Pages n'a lieu que si tout est vert.
 
 ```bash
@@ -81,7 +87,7 @@ src/core/     simulation : monde, colons, besoins, travail, construction, saison
 src/data/     bâtiments, ressources, découvertes, chapitres, noms
 src/render/   rendu Canvas 2D : caméra, sol, bâtiments, personnages, lumière, météo
 src/ui/       interface : barre d'état, chapitre, construction, fiches, fenêtres, écrans
-src/game/     boucle de jeu, entrées souris/tactile/clavier, stockage, conseils
+src/game/     boucle de jeu (app, horloge, jalons), commandes du joueur, fenêtres, stockage, conseils
 src/audio/    son synthétisé (WebAudio)
 tests/        tests Vitest
 e2e/          parcours complet Playwright

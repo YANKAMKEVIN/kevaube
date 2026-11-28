@@ -12,7 +12,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const out = join(root, 'e2e', 'out');
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
-const PORT = 4321;
+const PORT = Number(process.env.E2E_PORT ?? 4321);
 const URL = `http://127.0.0.1:${PORT}/?seed=${process.env.E2E_SEED ?? 42}`;
 const MAX_DAYS = Number(process.env.E2E_MAX_DAYS ?? 1400);
 const SEED_NAME = 'Clairval';
@@ -98,6 +98,27 @@ try {
     await page.keyboard.press('Escape');
   }
 
+  step('tracé d’un chemin à la souris (glisser)');
+  {
+    const roadsBefore = await page.evaluate(() => window.__kevaube.world.s.road.reduce((a, r) => a + (r ? 1 : 0), 0));
+    const pts = await page.evaluate(() => {
+      const w = window.__kevaube.world;
+      const camp = w.s.buildings.find((b) => b.type === 'camp');
+      const cam = window.__kevaube.app.renderer.cam;
+      cam.x = camp.x + 1;
+      cam.y = camp.y + 4;
+      return [cam.toScreen(camp.x - 2 + 0.5, camp.y + 3 + 0.5), cam.toScreen(camp.x + 5 + 0.5, camp.y + 3 + 0.5)];
+    });
+    await page.keyboard.press('r');
+    await page.mouse.move(pts[0].x, pts[0].y);
+    await page.mouse.down();
+    for (let k = 1; k <= 8; k++) await page.mouse.move(pts[0].x + ((pts[1].x - pts[0].x) * k) / 8, pts[0].y, { steps: 2 });
+    await page.mouse.up();
+    await page.keyboard.press('Escape');
+    const roadsAfter = await page.evaluate(() => window.__kevaube.world.s.road.reduce((a, r) => a + (r ? 1 : 0), 0));
+    assert(roadsAfter > roadsBefore, `aucun chemin tracé (${roadsBefore} → ${roadsAfter})`);
+  }
+
   step('vitesse et fiche de chantier');
   await page.click('[data-testid=speed-4]');
   await page.waitForTimeout(400);
@@ -179,6 +200,7 @@ try {
     }
     if (day % 150 < 15) console.log(`   jour ${day} · chapitre ${s.chapter + 1} · ${s.pop} habitants`);
   }
+  if (!(await page.$('[data-testid=victory]'))) console.log('   objectifs en cours :', JSON.stringify(await page.evaluate(() => window.__kevaube.goals())));
   await page.waitForSelector('[data-testid=victory]', { timeout: 5000 });
   s = await summary(page);
   assert(s.victory, 'pas de victoire');
@@ -219,17 +241,41 @@ try {
   await page.click('[data-testid=quality-basse]');
   s = await summary(page);
   assert(s.quality === 'basse', 'qualité non appliquée');
+  await page.click('[data-testid=modal-close]');
+
+  step('onglet caché : la boucle s’arrête, puis reprend');
+  await page.click('[data-testid=speed-1]');
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  const hiddenTick = (await summary(page)).tick;
+  assert(!(await page.evaluate(() => window.__kevaube.app.running)), 'la boucle tourne encore onglet caché');
+  await page.waitForTimeout(600);
+  assert((await summary(page)).tick === hiddenTick, 'la simulation avance onglet caché');
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await page.waitForTimeout(600);
+  assert(await page.evaluate(() => window.__kevaube.app.running), 'la boucle n’a pas repris');
+  assert((await summary(page)).tick > hiddenTick, 'la simulation n’a pas repris');
   await ctx.close();
 
   // ---------------- Téléphone (tactile) ----------------
   step('téléphone : fondation et construction au doigt');
-  const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+  const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true });
   const mp = await phone.newPage();
   watch(mp);
   await mp.goto(URL);
   await mp.waitForSelector('[data-testid=new-game]');
   await mp.waitForTimeout(800);
   await shot(mp, '14-mobile-titre');
+  {
+    // Écran 3× : la densité de pixels du canevas est plafonnée (2× au plus).
+    const c = await mp.evaluate(() => ({ w: document.getElementById('world').width, css: window.innerWidth }));
+    assert(c.w <= c.css * 2, `densité de pixels non plafonnée (${c.w} px pour ${c.css} px CSS)`);
+  }
   await mp.tap('[data-testid=new-game]');
   await mp.tap('[data-testid=start]');
   await mp.waitForSelector('[data-testid=dock]');

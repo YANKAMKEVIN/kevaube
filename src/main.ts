@@ -9,6 +9,7 @@ import { App } from './game/app';
 import { loadIllustrations } from './ui/illustrations';
 import { forceEvent } from './core/events';
 import { serialize } from './core/save';
+import { chapterStatus } from './core/objectives';
 import { findSpot } from './core/bot';
 import { BUILDINGS, type BuildingType } from './data/buildings';
 
@@ -36,6 +37,12 @@ window.__kevaube = {
   summary() {
     const s = app.world.s;
     return { tick: s.tick, pop: s.colonists.length, chapter: s.chapter, victory: s.victory, buildings: s.buildings.length, village: s.villageName, quality: app.renderer.quality, lastMs: app.renderer.lastMs };
+  },
+  /** Objectifs du chapitre en cours (diagnostic quand le bot cale). */
+  goals() {
+    const w = app.world;
+    const lh = w.s.buildings.find((b) => b.type === 'lighthouse');
+    return { chapter: w.s.chapter + 1, goals: chapterStatus(w), lighthouse: lh ? { stage: lh.stage, built: lh.built, progress: lh.progress, delivered: lh.delivered, x: lh.x, y: lh.y } : null, stock: w.s.stock, research: w.s.research };
   },
   forceEvent(id: string) {
     return forceEvent(app.world, id);
