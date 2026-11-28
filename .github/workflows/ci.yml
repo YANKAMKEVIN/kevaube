@@ -36,8 +36,12 @@ jobs:
         run: npm run build
       - name: Navigateur Chromium
         run: npx playwright install --with-deps chromium
-      - name: Parcours complet joué par le bot dans le navigateur
+      - name: Parcours complet joué par le bot dans le navigateur (déterministe)
         run: npm run e2e
+        env:
+          # Graine 42 + horloge simulée : la victoire tombe toujours ce jour-là.
+          # À mettre à jour si le gameplay ou le bot changent volontairement.
+          E2E_EXPECT_DAY: 600
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -47,8 +51,40 @@ jobs:
         with:
           path: dist
 
+  # Le bot doit gagner sur plusieurs vallées, difficultés et graines (pas seulement la graine 42).
+  seeds:
+    name: Balayage de graines (${{ matrix.label }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: Val, Rude
+            args: val rude 1400 1 2 3 4 5 6
+          - label: Lac, Rude
+            args: lac rude 1400 1 2 3
+          - label: Plateaux, Rude
+            args: plateaux rude 1400 1 2 3
+          - label: Lac, Implacable
+            args: lac implacable 1400 1 2
+          - label: Val, Implacable et Douce
+            args: val implacable 1400 2
+            more: val douce 1400 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Le bot gagne chaque graine
+        run: |
+          npx tsx scripts/seeds.ts ${{ matrix.args }}
+          if [ -n "${{ matrix.more }}" ]; then npx tsx scripts/seeds.ts ${{ matrix.more }}; fi
+
   deploy:
-    needs: verify
+    needs: [verify, seeds]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     environment:

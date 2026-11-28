@@ -1,0 +1,79 @@
+import { clear, h } from '../ui/dom';
+import type { Hud } from '../ui/hud';
+import { buildingPanel, colonistPanel } from '../ui/panels';
+import { saveSeenTips, type SafeStore } from './storage';
+import { TIPS } from './tips';
+import type { Host } from './types';
+
+export interface GuideHost extends Host {
+  readonly hud: Hud | null;
+  readonly store: SafeStore;
+  readonly autoplay: boolean;
+}
+
+/** Conseils du tutoriel et panneau latéral de la sélection. */
+export class Guide {
+  private tipShown: string | null = null;
+
+  constructor(
+    private readonly host: GuideHost,
+    private readonly seenTips: Set<string>,
+  ) {}
+
+  /** Le conseil affiché a été remplacé par un autre message. */
+  forgetTip(): void {
+    this.tipShown = null;
+  }
+
+  /** Affiche le prochain conseil pertinent, ou masque le conseil courant s'il gêne. */
+  tips(): void {
+    const host = this.host;
+    const hud = host.hud;
+    if (!host.options.tutorial || !hud || host.mode.k !== 'none' || host.autoplay || hud.drawerOpen) {
+      if (this.tipShown && (hud?.drawerOpen || host.autoplay)) {
+        this.tipShown = null;
+        hud?.hint(null);
+      }
+      return;
+    }
+    if (this.tipShown) return;
+    for (const t of TIPS) {
+      if (this.seenTips.has(t.id) || !t.when(host.world)) continue;
+      this.tipShown = t.id;
+      hud.hint(`💡 ${t.text}`, {
+        label: 'Compris',
+        run: () => {
+          this.seenTips.add(t.id);
+          saveSeenTips(host.store, this.seenTips);
+          this.tipShown = null;
+          host.hud?.hint(null);
+        },
+      });
+      return;
+    }
+  }
+
+  /** Redessine le panneau de la sélection (ou le ferme si elle a disparu). */
+  refreshPanel(): void {
+    const host = this.host;
+    const hud = host.hud;
+    if (!hud) return;
+    const p = hud.panel;
+    const s = host.selection;
+    const w = host.world;
+    const target = s?.k === 'building' ? w.building(s.id) : s?.k === 'colonist' ? w.colonist(s.id) : undefined;
+    if (!s || !target) {
+      if (s) host.selection = null;
+      p.classList.remove('open');
+      clear(p);
+      return;
+    }
+    const scroll = p.scrollTop;
+    clear(p);
+    p.append(h('button', { class: 'close', 'aria-label': 'Fermer', testid: 'panel-close', onclick: () => host.select(null) }, '✕'));
+    const body = s.k === 'building' ? buildingPanel(host, w.building(s.id)!) : colonistPanel(host, w.colonist(s.id)!);
+    p.append(...body);
+    p.classList.add('open');
+    p.scrollTop = scroll;
+  }
+}

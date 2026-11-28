@@ -8,12 +8,15 @@ import './style.css';
 import { App } from './game/app';
 import { loadIllustrations } from './ui/illustrations';
 import { forceEvent } from './core/events';
-import { serialize } from './core/save';
+import { checksum, serialize } from './core/save';
+import { chapterStatus } from './core/objectives';
 import { findSpot } from './core/bot';
 import { BUILDINGS, type BuildingType } from './data/buildings';
 
 const canvas = document.getElementById('world') as HTMLCanvasElement;
 const app = new App(canvas);
+// ?clock=manual : horloge simulée pour les tests de bout en bout (la partie n'avance que par turbo).
+app.manualClock = new URLSearchParams(location.search).get('clock') === 'manual';
 void loadIllustrations();
 
 /** Crochets pour les tests de bout en bout (sans effet sur le jeu normal). */
@@ -30,6 +33,10 @@ window.__kevaube = {
   autoplay(on: boolean) {
     app.autoplay = on;
   },
+  /** Horloge simulée (vrai) ou temps réel (faux). */
+  manualClock(on: boolean) {
+    app.manualClock = on;
+  },
   turbo(days: number) {
     app.turbo(days);
   },
@@ -37,11 +44,21 @@ window.__kevaube = {
     const s = app.world.s;
     return { tick: s.tick, pop: s.colonists.length, chapter: s.chapter, victory: s.victory, buildings: s.buildings.length, village: s.villageName, quality: app.renderer.quality, lastMs: app.renderer.lastMs };
   },
+  /** Objectifs du chapitre en cours (diagnostic quand le bot cale). */
+  goals() {
+    const w = app.world;
+    const lh = w.s.buildings.find((b) => b.type === 'lighthouse');
+    return { chapter: w.s.chapter + 1, goals: chapterStatus(w), lighthouse: lh ? { stage: lh.stage, built: lh.built, progress: lh.progress, delivered: lh.delivered, x: lh.x, y: lh.y } : null, stock: w.s.stock, research: w.s.research };
+  },
   forceEvent(id: string) {
     return forceEvent(app.world, id);
   },
   serialize() {
     return serialize(app.world);
+  },
+  /** Empreinte du monde (somme de contrôle hors date) : deux parties identiques ont la même. */
+  fingerprint() {
+    return checksum(serialize(app.world, 0));
   },
   /** Centre la caméra sur un bon emplacement et renvoie ses coordonnées écran (centre du bâtiment). */
   suggestSpot(type: BuildingType) {

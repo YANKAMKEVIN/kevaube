@@ -81,3 +81,26 @@ export function vgrad(g: G, x: number, y0: number, y1: number, stops: [number, s
   for (const [o, c] of stops) gr.addColorStop(o, c);
   return gr;
 }
+
+/** Triangle plein, sans tableau temporaire (dessins refaits à chaque image). */
+export function tri(g: G, ax: number, ay: number, bx: number, by: number, cx: number, cy: number, fill: string): void {
+  g.beginPath();
+  g.moveTo(ax, ay);
+  g.lineTo(bx, by);
+  g.lineTo(cx, cy);
+  g.closePath();
+  g.fillStyle = fill;
+  g.fill();
+}
+
+/** Quadrilatère plein, sans tableau temporaire. */
+export function quad(g: G, ax: number, ay: number, bx: number, by: number, cx: number, cy: number, dx: number, dy: number, fill: string): void {
+  g.beginPath();
+  g.moveTo(ax, ay);
+  g.lineTo(bx, by);
+  g.lineTo(cx, cy);
+  g.lineTo(dx, dy);
+  g.closePath();
+  g.fillStyle = fill;
+  g.fill();
+}

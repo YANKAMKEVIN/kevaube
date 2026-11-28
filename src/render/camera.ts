@@ -29,6 +29,16 @@ export class Camera {
     return { x: (tx - this.x) * this.scale + this.viewW / 2, y: (ty - this.y) * this.scale + this.viewH / 2 };
   }
 
+  /** Abscisse écran d'une abscisse monde, sans allocation (boucles par tuile). */
+  sx(tx: number): number {
+    return (tx - this.x) * this.scale + this.viewW / 2;
+  }
+
+  /** Ordonnée écran d'une ordonnée monde, sans allocation. */
+  sy(ty: number): number {
+    return (ty - this.y) * this.scale + this.viewH / 2;
+  }
+
   toWorld(sx: number, sy: number): { x: number; y: number } {
     return { x: (sx - this.viewW / 2) / this.scale + this.x, y: (sy - this.viewH / 2) / this.scale + this.y };
   }
