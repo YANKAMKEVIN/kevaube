@@ -61,6 +61,16 @@ export class Audio {
     src.start();
   }
 
+  /** Coupe le son quand l'onglet est caché (le vent bouclé tournerait sinon dans le vide). */
+  suspend(): void {
+    if (this.ctx && this.ctx.state === 'running') void this.ctx.suspend();
+  }
+
+  /** Rend le son au retour sur l'onglet, s'il avait déjà été débloqué par un geste. */
+  resume(): void {
+    if (this.ctx && this.ctx.state === 'suspended') void this.ctx.resume();
+  }
+
   setVolumes(music: number, sfx: number): void {
     this.music = music;
     this.sfxVol = sfx;
