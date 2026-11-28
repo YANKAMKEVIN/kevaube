@@ -1,4 +1,4 @@
-import { BUILDINGS, type BuildingType } from '../data/buildings';
+import { BUILDINGS } from '../data/buildings';
 import { RESOURCES } from '../data/resources';
 import { calendar, daylight } from '../core/calendar';
 import { isSite } from '../core/construction';
@@ -6,7 +6,7 @@ import { missingMaterials, siteCost, siteWork } from '../core/placement';
 import { BUSH, TERRAIN, type Building, type Colonist } from '../core/state';
 import type { World } from '../core/world';
 import { buildingSprite, siteSprite, type Sprite } from './art/buildings';
-import { ellipse, h01, line, rect } from './art/draw';
+import { ellipse, h01, rect } from './art/draw';
 import { boulderSprite, bushSprite, drawFire, treeSprite, type TreeSprite } from './art/nature';
 import { Camera } from './camera';
 import { Lighting } from './lighting';
@@ -14,15 +14,12 @@ import { SEASONS, blendPalette, type SeasonPalette } from './palette';
 import { JOB_HAT, drawCart, drawColonist, drawWolf } from './people';
 import { CHUNK, TerrainLayer } from './terrain';
 import { Weather } from './weather';
+import { drawFields, drawRoads, drawSiteBar, drawWater } from './ground';
+import { drawOverlay, type Overlay } from './overlay';
 
 export type Quality = 'basse' | 'moyenne' | 'haute';
 
-export interface Overlay {
-  ghost?: { type: BuildingType; x: number; y: number; ok: boolean } | null;
-  roadGhost?: { x: number; y: number; ok: boolean }[];
-  selectedBuilding?: number;
-  selectedColonist?: number;
-}
+export type { Overlay } from './overlay';
 
 const BUCKETS = [24, 32, 48, 64, 96];
 const INSIDE = new Set(['sleep', 'warm', 'patient', 'leisure', 'study', 'convert', 'heal', 'serve']);
@@ -41,6 +38,9 @@ export class Renderer {
   private frame = 0;
   private lighting = new Lighting();
   private weather = new Weather();
+  /** Conteneurs réutilisés d'une image à l'autre (pas d'allocation par frame). */
+  private items: { y: number; fn: () => void }[] = [];
+  private seen = new Set<number>();
   dpr = 1;
   quality: Quality = 'haute';
   /** Durée du dernier rendu (ms), pour l'ajustement automatique. */
@@ -129,17 +129,19 @@ export class Renderer {
         g.drawImage(img, p.x, p.y, CHUNK * S + 0.6, CHUNK * S + 0.6);
       }
     }
-    this.drawWater(w, time, vis);
-    this.drawRoads(w, vis);
-    this.drawFields(w, pal);
+    drawWater(g, cam, w, time, vis);
+    drawRoads(g, cam, w, vis);
+    drawFields(g, cam, w, pal);
 
     // 2. Objets triés par profondeur.
-    const items: { y: number; fn: () => void }[] = [];
+    const items = this.items;
+    items.length = 0;
     this.collectNature(w, vis, pal, items);
     this.collectBuildings(w, items, time);
     this.collectPeople(w, dt, time, items);
     items.sort((a, b) => a.y - b.y);
     for (const it of items) it.fn();
+    items.length = 0;
 
     // 3. Météo, nuit, lumières.
     const cal = calendar(w.s.tick);
@@ -148,97 +150,8 @@ export class Renderer {
     this.lighting.draw(g, cam, w, light, time, (b) => this.spriteFor(b).lights, this.quality);
 
     // 4. Surimpressions d'interface.
-    this.drawOverlay(w, ov);
+    drawOverlay(g, cam, w, ov, this.disp);
     this.lastMs = performance.now() - t0;
-  }
-
-  private drawWater(w: World, time: number, vis: { x0: number; y0: number; x1: number; y1: number }): void {
-    const g = this.g;
-    const S = this.cam.scale;
-    const ice = w.s.snow > 0.6;
-    g.lineWidth = Math.max(1, S * 0.04);
-    for (let y = vis.y0; y <= vis.y1; y++) {
-      for (let x = vis.x0; x <= vis.x1; x++) {
-        if (w.s.terrain[w.idx(x, y)] !== TERRAIN.water) continue;
-        const h = h01(x, y, 5);
-        if (h > 0.35) continue;
-        const p = this.cam.toScreen(x + h, y + 0.5);
-        if (ice) {
-          rect(g, p.x, p.y, S * 0.5, Math.max(1, S * 0.03), 'rgba(255,255,255,0.35)');
-          continue;
-        }
-        const ph = Math.sin(time * 1.6 + h * 40 + x * 0.6) * 0.5 + 0.5;
-        g.strokeStyle = `rgba(220,240,255,${0.12 + ph * 0.22})`;
-        g.beginPath();
-        g.moveTo(p.x, p.y);
-        g.quadraticCurveTo(p.x + S * 0.2, p.y - S * 0.06 * ph, p.x + S * 0.45, p.y);
-        g.stroke();
-      }
-    }
-  }
-
-  private drawRoads(w: World, vis: { x0: number; y0: number; x1: number; y1: number }): void {
-    const g = this.g;
-    const S = this.cam.scale;
-    const s = w.s;
-    const snowy = s.snow > 0.5;
-    for (const pass of [0, 1]) {
-      g.strokeStyle = pass === 0 ? (snowy ? '#9a9088' : '#7a5c3c') : snowy ? '#c8c0b6' : '#b89468';
-      g.lineWidth = S * (pass === 0 ? 0.62 : 0.46);
-      g.lineCap = 'round';
-      g.beginPath();
-      for (let y = vis.y0; y <= vis.y1; y++) {
-        for (let x = vis.x0; x <= vis.x1; x++) {
-          if (!s.road[w.idx(x, y)]) continue;
-          const a = this.cam.toScreen(x + 0.5, y + 0.5);
-          g.moveTo(a.x, a.y);
-          g.lineTo(a.x + 0.01, a.y);
-          for (const [dx, dy] of [[1, 0], [0, 1], [1, 1], [-1, 1]] as const) {
-            if (!w.inB(x + dx, y + dy) || !s.road[w.idx(x + dx, y + dy)]) continue;
-            if (dx !== 0 && dy !== 0 && (s.road[w.idx(x + dx, y)] || s.road[w.idx(x, y + dy)])) continue;
-            const b = this.cam.toScreen(x + dx + 0.5, y + dy + 0.5);
-            g.moveTo(a.x, a.y);
-            g.lineTo(b.x, b.y);
-          }
-        }
-      }
-      g.stroke();
-    }
-  }
-
-  private drawFields(w: World, pal: SeasonPalette): void {
-    const g = this.g;
-    const S = this.cam.scale;
-    for (const b of w.s.buildings) {
-      if (b.type !== 'field') continue;
-      const d = BUILDINGS.field;
-      const p = this.cam.toScreen(b.x, b.y);
-      if (p.x > this.cam.viewW || p.y > this.cam.viewH || p.x + d.w * S < 0 || p.y + d.h * S < 0) continue;
-      g.fillStyle = b.built ? (pal.snow > 0.5 ? '#d8d6d8' : '#6e5134') : 'rgba(110,80,50,0.55)';
-      g.fillRect(p.x + S * 0.04, p.y + S * 0.04, d.w * S - S * 0.08, d.h * S - S * 0.08);
-      if (!b.built || !b.field) {
-        this.drawSiteBar(b, p.x, p.y - S * 0.2, d.w * S);
-        continue;
-      }
-      for (let k = 0; k < b.field.length; k++) {
-        const cell = b.field[k]!;
-        const cx = p.x + (k % d.w) * S;
-        const cy = p.y + Math.floor(k / d.w) * S;
-        for (let r = 0; r < 3; r++) line(g, cx + S * 0.1, cy + S * (0.22 + r * 0.28), cx + S * 0.9, cy + S * (0.22 + r * 0.28), 'rgba(50,32,18,0.45)', Math.max(1, S * 0.05));
-        if (cell.s === 0) continue;
-        const ripe = cell.s === 2;
-        const gr = ripe ? 1 : Math.max(0.15, cell.g);
-        const col = ripe ? '#e3c26a' : `rgb(${90 + gr * 60},${150 + gr * 20},${60})`;
-        for (let r = 0; r < 3; r++) {
-          for (let q = 0; q < 4; q++) {
-            const sx = cx + S * (0.16 + q * 0.22);
-            const sy = cy + S * (0.22 + r * 0.28);
-            line(g, sx, sy, sx + S * 0.02, sy - S * 0.26 * gr, col, Math.max(1, S * 0.05));
-            if (ripe) ellipse(g, sx + S * 0.02, sy - S * 0.27, S * 0.04, S * 0.06, '#f0d27a');
-          }
-        }
-      }
-    }
   }
 
   private treeSpr(kind: 'leaf' | 'pine', size: 0 | 1 | 2, variant: number, pal: SeasonPalette): TreeSprite {
@@ -362,7 +275,7 @@ export class Renderer {
             for (let f = 0; f < d.w; f++) drawFire(g, p.x + (f + 0.5) * S, p.y + S * 0.4, S, time + f, 1.4);
             this.weather.smoke(b.x + d.w / 2, b.y - 0.5, 3);
           }
-          if (isSite(b)) this.drawSiteBar(b, p.x, p.y - S * 0.6, d.w * S);
+          if (isSite(b)) drawSiteBar(g, S, b, p.x, p.y - S * 0.6, d.w * S);
           else if (d.housing && b.residents.length && this.weather.chimney(b, w)) this.weather.smoke(b.x + d.w * 0.75, b.y - 0.55, 1);
           else if ((b.type === 'bakery' || b.type === 'forge' || b.type === 'smokehouse') && b.workers.length) this.weather.smoke(b.x + d.w * 0.75, b.y - 0.55, 1);
         },
@@ -394,21 +307,11 @@ export class Renderer {
     this.weather.smoke(b.x + 1, b.y + 0.7, 1);
   }
 
-  private drawSiteBar(b: Building, x: number, y: number, wpx: number): void {
-    const g = this.g;
-    const S = this.cam.scale;
-    const pr = Math.min(1, b.progress / siteWork(b));
-    const missing = missingMaterials(b).length > 0;
-    const bw = Math.min(wpx, S * 1.8);
-    const bx = x + (wpx - bw) / 2;
-    rect(g, bx, y, bw, Math.max(3, S * 0.1), 'rgba(20,16,12,0.7)');
-    rect(g, bx + 1, y + 1, (bw - 2) * pr, Math.max(1, S * 0.1 - 2), missing ? '#d98a3a' : '#8fd36a');
-  }
-
   private collectPeople(w: World, dt: number, time: number, items: { y: number; fn: () => void }[]): void {
     const g = this.g;
     const S = this.cam.scale;
-    const seen = new Set<number>();
+    const seen = this.seen;
+    seen.clear();
     const lerp = Math.min(1, dt * 14);
     for (const c of w.s.colonists) {
       seen.add(c.id);
@@ -436,75 +339,6 @@ export class Renderer {
       const p = this.cam.toScreen(wolf.x + 0.5, wolf.y + 0.7);
       items.push({ y: wolf.y + 0.7, fn: () => drawWolf(g, p.x, p.y, S, wolf, time) });
     }
-  }
-
-  private drawOverlay(w: World, ov: Overlay): void {
-    const g = this.g;
-    const S = this.cam.scale;
-    if (ov.selectedBuilding) {
-      const b = w.building(ov.selectedBuilding);
-      if (b) {
-        const d = BUILDINGS[b.type];
-        const p = this.cam.toScreen(b.x, b.y);
-        g.strokeStyle = 'rgba(255,215,120,0.95)';
-        g.lineWidth = 2;
-        g.strokeRect(p.x, p.y, d.w * S, d.h * S);
-        if (d.radius) this.circle(b.x + d.w / 2, b.y + d.h / 2, d.radius, 'rgba(255,215,120,0.6)');
-      }
-    }
-    if (ov.selectedColonist) {
-      const c = w.colonist(ov.selectedColonist);
-      const d = c ? this.disp.get(c.id) : undefined;
-      if (c && d) {
-        const p = this.cam.toScreen(d.x + 0.5, d.y + 0.7);
-        g.strokeStyle = 'rgba(255,215,120,0.95)';
-        g.lineWidth = 2;
-        g.beginPath();
-        g.ellipse(p.x, p.y, S * 0.3, S * 0.12, 0, 0, Math.PI * 2);
-        g.stroke();
-        const st = c.plan.find((x) => x.k === 'go');
-        if (st && st.k === 'go') {
-          const q = this.cam.toScreen(st.x + 0.5, st.y + 0.5);
-          g.setLineDash([4, 4]);
-          line(g, p.x, p.y, q.x, q.y, 'rgba(255,215,120,0.6)', 1.5);
-          g.setLineDash([]);
-        }
-      }
-    }
-    if (ov.ghost) {
-      const d = BUILDINGS[ov.ghost.type];
-      const p = this.cam.toScreen(ov.ghost.x, ov.ghost.y);
-      g.fillStyle = ov.ghost.ok ? 'rgba(120,220,120,0.32)' : 'rgba(230,80,60,0.38)';
-      g.fillRect(p.x, p.y, d.w * S, d.h * S);
-      g.strokeStyle = ov.ghost.ok ? 'rgba(170,255,170,0.95)' : 'rgba(255,120,100,0.95)';
-      g.lineWidth = 2;
-      g.strokeRect(p.x, p.y, d.w * S, d.h * S);
-      if (!d.walkable) {
-        const e = this.cam.toScreen(ov.ghost.x + (d.w >> 1), ov.ghost.y + d.h);
-        g.fillStyle = 'rgba(255,240,200,0.5)';
-        g.fillRect(e.x + S * 0.3, e.y + S * 0.1, S * 0.4, S * 0.4);
-      }
-      if (d.radius) this.circle(ov.ghost.x + d.w / 2, ov.ghost.y + d.h / 2, d.radius, 'rgba(255,255,255,0.55)');
-    }
-    if (ov.roadGhost) {
-      for (const r of ov.roadGhost) {
-        const p = this.cam.toScreen(r.x, r.y);
-        g.fillStyle = r.ok ? 'rgba(220,190,120,0.55)' : 'rgba(230,80,60,0.4)';
-        g.fillRect(p.x + S * 0.15, p.y + S * 0.15, S * 0.7, S * 0.7);
-      }
-    }
-  }
-
-  private circle(x: number, y: number, r: number, color: string): void {
-    const g = this.g;
-    const p = this.cam.toScreen(x, y);
-    g.setLineDash([6, 6]);
-    g.strokeStyle = color;
-    g.lineWidth = 1.5;
-    g.beginPath();
-    g.arc(p.x, p.y, r * this.cam.scale, 0, Math.PI * 2);
-    g.stroke();
-    g.setLineDash([]);
   }
 
   /** Objet sous le pointeur : habitant d'abord, puis bâtiment. */
