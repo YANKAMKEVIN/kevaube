@@ -1,5 +1,5 @@
 import type { Colonist, Wolf } from '../core/state';
-import { ellipse, h01, line, poly, type G } from './art/draw';
+import { ellipse, h01, line, quad, tri, type G } from './art/draw';
 
 const SKIN = ['#f1c9a5', '#e0ac85', '#c98e64', '#a86e4a', '#7d4e33'];
 const HAIR = ['#2e2018', '#5a3b22', '#8a5a2b', '#c8a060', '#d8d0c0', '#7a2e1e'];
@@ -42,15 +42,15 @@ export function drawColonist(g: G, x: number, y: number, s: number, c: Colonist,
   line(g, x + u * 0.15, y - u * 0.55, x + u * 0.15 - sw, y - u * 0.05, '#3b2a20', Math.max(1, u * 0.18));
   // Corps (robe ou tunique).
   const by = y - u * 0.5 - bob;
-  if (c.sex === 'f') poly(g, [x - u * 0.42, by + u * 0.15, x - u * 0.25, by - u * 0.75, x + u * 0.25, by - u * 0.75, x + u * 0.42, by + u * 0.15], tunic);
-  else poly(g, [x - u * 0.34, by, x - u * 0.3, by - u * 0.75, x + u * 0.3, by - u * 0.75, x + u * 0.34, by], tunic);
+  if (c.sex === 'f') quad(g, x - u * 0.42, by + u * 0.15, x - u * 0.25, by - u * 0.75, x + u * 0.25, by - u * 0.75, x + u * 0.42, by + u * 0.15, tunic);
+  else quad(g, x - u * 0.34, by, x - u * 0.3, by - u * 0.75, x + u * 0.3, by - u * 0.75, x + u * 0.34, by, tunic);
   // Manteau d'hiver.
-  if (c.coat > 0) poly(g, [x - u * 0.38, by - u * 0.1, x - u * 0.3, by - u * 0.78, x - u * 0.05, by - u * 0.78, x - u * 0.12, by - u * 0.1], '#5f6fa8');
+  if (c.coat > 0) quad(g, x - u * 0.38, by - u * 0.1, x - u * 0.3, by - u * 0.78, x - u * 0.05, by - u * 0.78, x - u * 0.12, by - u * 0.1, '#5f6fa8');
   // Tête.
   const hy = by - u * 0.98;
   ellipse(g, x, hy, u * 0.27, u * 0.27, sick ? '#b8c89a' : skin);
   if (hat) {
-    poly(g, [x - u * 0.3, hy - u * 0.05, x, hy - u * 0.45, x + u * 0.3, hy - u * 0.05], hat);
+    tri(g, x - u * 0.3, hy - u * 0.05, x, hy - u * 0.45, x + u * 0.3, hy - u * 0.05, hat);
   } else {
     ellipse(g, x, hy - u * 0.13, u * 0.28, u * 0.16, hair);
     if (c.sex === 'f') ellipse(g, x + u * 0.22, hy + u * 0.08, u * 0.1, u * 0.18, hair);
@@ -68,8 +68,8 @@ export function drawWolf(g: G, x: number, y: number, s: number, wolf: Wolf, t: n
   line(g, x + u * 0.4, y - u * 0.35, x + u * 0.45 - run, y, '#3d3b40', Math.max(1, u * 0.14));
   ellipse(g, x, y - u * 0.5, u * 0.62, u * 0.27, '#5d5a62');
   ellipse(g, x - u * 0.05, y - u * 0.62, u * 0.45, u * 0.12, '#77737c');
-  poly(g, [x + u * 0.5, y - u * 0.65, x + u * 0.95, y - u * 0.55, x + u * 0.55, y - u * 0.35], '#5d5a62');
-  poly(g, [x + u * 0.55, y - u * 0.7, x + u * 0.62, y - u * 0.92, x + u * 0.7, y - u * 0.66], '#4a474f');
+  tri(g, x + u * 0.5, y - u * 0.65, x + u * 0.95, y - u * 0.55, x + u * 0.55, y - u * 0.35, '#5d5a62');
+  tri(g, x + u * 0.55, y - u * 0.7, x + u * 0.62, y - u * 0.92, x + u * 0.7, y - u * 0.66, '#4a474f');
   line(g, x - u * 0.6, y - u * 0.55, x - u * 1.0, y - u * 0.7 + run, '#5d5a62', Math.max(1, u * 0.16));
   ellipse(g, x + u * 0.72, y - u * 0.6, u * 0.05, u * 0.04, '#f0d060');
 }
@@ -78,20 +78,21 @@ export function drawWolf(g: G, x: number, y: number, s: number, wolf: Wolf, t: n
 export function drawCart(g: G, x: number, y: number, s: number, t: number): void {
   const u = s;
   ellipse(g, x + u * 0.2, y + u * 0.05, u * 0.9, u * 0.2, 'rgba(20,20,30,0.3)');
-  poly(g, [x - u * 0.7, y - u * 0.25, x + u * 0.6, y - u * 0.25, x + u * 0.6, y - u * 0.55, x - u * 0.7, y - u * 0.55], '#8b5a33');
+  quad(g, x - u * 0.7, y - u * 0.25, x + u * 0.6, y - u * 0.25, x + u * 0.6, y - u * 0.55, x - u * 0.7, y - u * 0.55, '#8b5a33');
   g.beginPath();
   g.ellipse(x - u * 0.05, y - u * 0.55, u * 0.62, u * 0.42, 0, Math.PI, 0);
   g.fillStyle = '#efe2c4';
   g.fill();
   for (let k = 0; k < 3; k++) line(g, x - u * 0.45 + k * u * 0.4, y - u * 0.55, x - u * 0.45 + k * u * 0.4, y - u * 0.92, '#c8b890', Math.max(1, u * 0.03));
-  for (const wx of [-0.45, 0.35]) {
+  for (let wi = 0; wi < 2; wi++) {
+    const wx = wi === 0 ? -0.45 : 0.35;
     ellipse(g, x + wx * u, y - u * 0.18, u * 0.18, u * 0.18, '#4a2f1d');
     ellipse(g, x + wx * u, y - u * 0.18, u * 0.1, u * 0.1, '#8b5a33');
   }
   // Âne.
   const b = Math.sin(t * 2) * u * 0.02;
   ellipse(g, x + u * 1.05, y - u * 0.42 + b, u * 0.3, u * 0.17, '#8d8278');
-  poly(g, [x + u * 1.25, y - u * 0.5, x + u * 1.5, y - u * 0.62, x + u * 1.42, y - u * 0.4], '#8d8278');
+  tri(g, x + u * 1.25, y - u * 0.5, x + u * 1.5, y - u * 0.62, x + u * 1.42, y - u * 0.4, '#8d8278');
   line(g, x + u * 0.9, y - u * 0.3, x + u * 0.9, y, '#6d645c', Math.max(1, u * 0.06));
   line(g, x + u * 1.2, y - u * 0.3, x + u * 1.2, y, '#6d645c', Math.max(1, u * 0.06));
 }

@@ -2,12 +2,11 @@ import { BUILDINGS } from '../data/buildings';
 import { RESOURCES } from '../data/resources';
 import { calendar, daylight } from '../core/calendar';
 import { isSite } from '../core/construction';
-import { missingMaterials, siteCost, siteWork } from '../core/placement';
-import { BUSH, TERRAIN, type Building, type Colonist } from '../core/state';
+import { BUSH, TERRAIN, type Building, type Colonist, type Wolf } from '../core/state';
 import type { World } from '../core/world';
-import { buildingSprite, siteSprite, type Sprite } from './art/buildings';
+import type { Sprite } from './art/buildings';
 import { ellipse, h01, rect } from './art/draw';
-import { boulderSprite, bushSprite, drawFire, treeSprite, type TreeSprite } from './art/nature';
+import { drawFire } from './art/nature';
 import { Camera } from './camera';
 import { Lighting } from './lighting';
 import { SEASONS, blendPalette, type SeasonPalette } from './palette';
@@ -16,13 +15,19 @@ import { CHUNK, TerrainLayer } from './terrain';
 import { Weather } from './weather';
 import { drawFields, drawRoads, drawSiteBar, drawWater } from './ground';
 import { drawOverlay, type Overlay } from './overlay';
-import { DrawList } from './drawlist';
+import { DrawList, type DrawItem, type Painter } from './drawlist';
+import { BUCKETS, SpriteCache } from './sprites';
 
 export type Quality = 'basse' | 'moyenne' | 'haute';
 
 export type { Overlay } from './overlay';
 
-const BUCKETS = [24, 32, 48, 64, 96];
+/** Sortes d'objets confiés au peintre de la liste de dessin (voir `paint`). */
+const K_BUILDING = 2;
+const K_CAMP = 3;
+const K_CART = 4;
+const K_COLONIST = 5;
+const K_WOLF = 6;
 const INSIDE = new Set(['sleep', 'warm', 'patient', 'leisure', 'study', 'convert', 'heal', 'serve']);
 
 /** Dessine le monde sur un canevas 2D. Aucun état de jeu n'est modifié. */
@@ -33,15 +38,24 @@ export class Renderer {
   private terrainSeed = -1;
   private palKey = '';
   private pal: SeasonPalette = SEASONS[0]!;
-  private bSprites = new Map<string, Sprite>();
-  private tSprites = new Map<string, TreeSprite>();
-  private disp = new Map<number, { x: number; y: number; moving: boolean }>();
+  private sprites = new SpriteCache();
+  /** Position affichée de chaque habitant (lissée), marquée du numéro de la dernière image où il était là. */
+  private disp = new Map<number, { x: number; y: number; moving: boolean; seen: number }>();
   private frame = 0;
   private lighting = new Lighting();
   private weather = new Weather();
   /** Conteneurs réutilisés d'une image à l'autre (pas d'allocation par frame). */
   private list = new DrawList();
-  private seen = new Set<number>();
+  /** Monde et instant de l'image en cours, lus par le peintre. */
+  private curWorld: World | null = null;
+  private curTime = 0;
+  /** Peintre unique, créé une fois : aucune fermeture par objet ni par image. */
+  private readonly painter: Painter = (it) => this.paint(it);
+  /** Oublie les habitants absents de l'image (fonction unique : ni fermeture ni paire [clé, valeur] par habitant). */
+  private readonly pruneDisp = (d: { seen: number }, id: number): void => {
+    if (d.seen !== this.frame) this.disp.delete(id);
+  };
+  private readonly lightsOf = (b: Building) => this.spriteFor(b).lights;
   dpr = 1;
   quality: Quality = 'haute';
   /** Durée du dernier rendu (ms), pour l'ajustement automatique. */
@@ -64,8 +78,7 @@ export class Renderer {
   reset(): void {
     this.terrain = null;
     this.terrainSeed = -1;
-    this.bSprites.clear();
-    this.tSprites.clear();
+    this.sprites.clear();
     this.disp.clear();
   }
 
@@ -92,16 +105,16 @@ export class Renderer {
       this.palKey = key;
       this.pal = pal;
       this.terrain?.invalidateColors();
-      this.tSprites.clear();
-      this.bSprites.clear();
+      this.sprites.clear();
     }
     return this.pal;
   }
 
-  private bucket(): number {
+  /** Index du palier de sprites adapté au zoom et à la densité de pixels. */
+  private bucketIndex(): number {
     const want = this.cam.scale * this.dpr * (this.quality === 'basse' ? 0.75 : 1);
-    for (const b of BUCKETS) if (b >= want * 0.9) return b;
-    return BUCKETS[BUCKETS.length - 1]!;
+    for (let i = 0; i < BUCKETS.length; i++) if (BUCKETS[i]! >= want * 0.9) return i;
+    return BUCKETS.length - 1;
   }
 
   draw(w: World, time: number, dt: number, ov: Overlay): void {
@@ -113,6 +126,9 @@ export class Renderer {
     const terrain = this.ensureTerrain(w);
     if (this.frame % 30 === 0) terrain.syncTerrain(w.s.terrain);
     const pal = this.palette(w);
+    this.sprites.bi = this.bucketIndex();
+    this.curWorld = w;
+    this.curTime = time;
     const S = cam.scale;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.imageSmoothingEnabled = true;
@@ -126,8 +142,7 @@ export class Renderer {
       for (let cx = Math.floor(vis.x0 / CHUNK); cx <= Math.floor(vis.x1 / CHUNK); cx++) {
         const img = terrain.chunk(cx, cy, pal, budget);
         if (!img) continue;
-        const p = cam.toScreen(cx * CHUNK, cy * CHUNK);
-        g.drawImage(img, p.x, p.y, CHUNK * S + 0.6, CHUNK * S + 0.6);
+        g.drawImage(img, cam.sx(cx * CHUNK), cam.sy(cy * CHUNK), CHUNK * S + 0.6, CHUNK * S + 0.6);
       }
     }
     drawWater(g, cam, w, time, vis);
@@ -138,38 +153,26 @@ export class Renderer {
     const list = this.list;
     list.clear();
     this.collectNature(w, vis, pal, list);
-    this.collectBuildings(w, list, time);
-    this.collectPeople(w, dt, time, list);
-    list.flush(g);
+    this.collectBuildings(w, list);
+    this.collectPeople(w, dt, list);
+    list.flush(g, this.painter);
 
     // 3. Météo, nuit, lumières.
     const cal = calendar(w.s.tick);
     this.weather.draw(g, cam, w, time, dt, this.quality);
     const light = daylight(cal.hour);
-    this.lighting.draw(g, cam, w, light, time, (b) => this.spriteFor(b).lights, this.quality);
+    this.lighting.draw(g, cam, w, light, time, this.lightsOf, this.quality);
 
     // 4. Surimpressions d'interface.
     drawOverlay(g, cam, w, ov, this.disp);
     this.lastMs = performance.now() - t0;
   }
 
-  private treeSpr(kind: 'leaf' | 'pine', size: 0 | 1 | 2, variant: number, pal: SeasonPalette): TreeSprite {
-    const B = this.bucket();
-    const winter = pal.snow > 0.5;
-    const key = `${kind}${size}${variant}${B}`;
-    let sp = this.tSprites.get(key);
-    if (!sp) {
-      sp = treeSprite(kind, size, variant, B, pal.canopy, winter && kind === 'leaf', pal.snow);
-      this.tSprites.set(key, sp);
-    }
-    return sp;
-  }
-
   private collectNature(w: World, vis: { x0: number; y0: number; x1: number; y1: number }, pal: SeasonPalette, list: DrawList): void {
     const s = w.s;
     const S = this.cam.scale;
-    const B = this.bucket();
-    const k = S / B;
+    const sprites = this.sprites;
+    const k = S / sprites.bucket;
     for (let y = vis.y0; y <= vis.y1 + 1 && y < w.h; y++) {
       for (let x = vis.x0; x <= vis.x1; x++) {
         const i = w.idx(x, y);
@@ -178,7 +181,7 @@ export class Renderer {
           const kind: 'leaf' | 'pine' = h01(x, y, 1) < (s.elevation[i]! > 0.55 ? 0.7 : 0.35) ? 'pine' : 'leaf';
           const size: 0 | 1 | 2 = tr < 30 ? 0 : tr < 70 ? 1 : 2;
           const variant = Math.floor(h01(x, y, 2) * 4);
-          const sp = this.treeSpr(kind, size, variant, pal);
+          const sp = sprites.tree(kind, size, variant, pal);
           const jx = (h01(x, y, 3) - 0.5) * 0.4;
           const jy = (h01(x, y, 4) - 0.5) * 0.3;
           list.blit(y + 0.75 + jy, sp, this.cam.sx(x + 0.5 + jx), this.cam.sy(y + 0.75 + jy), k);
@@ -186,14 +189,7 @@ export class Renderer {
         }
         const bt = s.bushType[i]!;
         if (bt !== BUSH.none) {
-          const amt = s.bushAmt[i]!;
-          const winter = pal.snow > 0.5;
-          const key = `bush${bt}${Math.min(8, amt)}${winter ? 1 : 0}${B}`;
-          let sp = this.tSprites.get(key);
-          if (!sp) {
-            sp = bushSprite(B, pal.bush, amt, bt === BUSH.herbs, winter);
-            this.tSprites.set(key, sp);
-          }
+          const sp = sprites.bush(bt, s.bushAmt[i]!, pal);
           list.blit(y + 0.7, sp, this.cam.sx(x + 0.5), this.cam.sy(y + 0.7), k);
           continue;
         }
@@ -201,14 +197,7 @@ export class Renderer {
         if ((t === TERRAIN.rock || t === TERRAIN.ore) && y + 1 < w.h) {
           const below = s.terrain[i + w.w];
           if (below !== TERRAIN.rock && below !== TERRAIN.ore && h01(x, y, 8) < 0.7) {
-            const ore = t === TERRAIN.ore;
-            const variant = Math.floor(h01(x, y, 9) * 5);
-            const key = `rock${ore ? 1 : 0}${variant}${pal.snow > 0.5 ? 1 : 0}${B}`;
-            let sp = this.tSprites.get(key);
-            if (!sp) {
-              sp = boulderSprite(B, variant, ore, pal.snow > 0.5);
-              this.tSprites.set(key, sp);
-            }
+            const sp = sprites.rock(t === TERRAIN.ore, Math.floor(h01(x, y, 9) * 5), pal.snow > 0.5);
             list.blit(y + 0.95, sp, this.cam.sx(x + 0.5), this.cam.sy(y + 0.95), k);
           }
         }
@@ -217,66 +206,74 @@ export class Renderer {
   }
 
   spriteFor(b: Building): Sprite {
-    const B = this.bucket();
-    const site = isSite(b) && !(b.type === 'lighthouse' && b.built);
-    if (site) {
-      const cost = siteCost(b);
-      const total = Object.values(cost).reduce((a, q) => a + (q ?? 0), 0) || 1;
-      const missing = missingMaterials(b).reduce((a, [, q]) => a + q, 0);
-      const prog = Math.round((b.progress / siteWork(b)) * 6) / 6;
-      const del = Math.round((1 - missing / total) * 3) / 3;
-      const key = `site:${b.type}:${prog}:${del}:${B}`;
-      let sp = this.bSprites.get(key);
-      if (!sp) {
-        sp = siteSprite(b.type, B, prog, del);
-        this.bSprites.set(key, sp);
-      }
-      return sp;
-    }
-    const variant = b.id % 3;
-    const snowy = this.pal.snow > 0.5;
-    const key = `${b.type}:${variant}:${b.stage}:${snowy ? 1 : 0}:${B}`;
-    let sp = this.bSprites.get(key);
-    if (!sp) {
-      sp = buildingSprite(b.type, B, b.id * 7 + 1, b.stage, snowy);
-      this.bSprites.set(key, sp);
-    }
-    return sp;
+    return this.sprites.building(b, this.pal.snow > 0.5);
   }
 
-  private collectBuildings(w: World, list: DrawList, time: number): void {
-    const g = this.g;
-    const S = this.cam.scale;
-    const B = this.bucket();
-    const k = S / B;
+  private collectBuildings(w: World, list: DrawList): void {
+    const cam = this.cam;
+    const S = cam.scale;
+    const k = S / this.sprites.bucket;
     for (const b of w.s.buildings) {
       if (b.type === 'field') continue;
       const d = BUILDINGS[b.type];
-      const p = this.cam.toScreen(b.x, b.y);
-      if (p.x > this.cam.viewW + S * 2 || p.y > this.cam.viewH + S * 5 || p.x + d.w * S < -S * 2 || p.y + d.h * S < -S * 2) continue;
+      const px = cam.sx(b.x);
+      const py = cam.sy(b.y);
+      if (px > cam.viewW + S * 2 || py > cam.viewH + S * 5 || px + d.w * S < -S * 2 || py + d.h * S < -S * 2) continue;
       const by = b.y + d.h;
-      if (b.type === 'camp') {
-        list.call(by, () => this.drawCamp(w, b, time));
-        continue;
-      }
-      const sp = this.spriteFor(b);
-      list.call(by - 0.01, () => {
-        g.drawImage(sp.canvas, p.x - sp.ox * k, p.y - sp.oy * k, (sp.canvas.width as number) * k, (sp.canvas.height as number) * k);
-        if (b.fire > 0) {
-          for (let f = 0; f < d.w; f++) drawFire(g, p.x + (f + 0.5) * S, p.y + S * 0.4, S, time + f, 1.4);
-          this.weather.smoke(b.x + d.w / 2, b.y - 0.5, 3);
-        }
-        if (isSite(b)) drawSiteBar(g, S, b, p.x, p.y - S * 0.6, d.w * S);
-        else if (d.housing && b.residents.length && this.weather.chimney(b, w)) this.weather.smoke(b.x + d.w * 0.75, b.y - 0.55, 1);
-        else if ((b.type === 'bakery' || b.type === 'forge' || b.type === 'smokehouse') && b.workers.length) this.weather.smoke(b.x + d.w * 0.75, b.y - 0.55, 1);
-      });
+      if (b.type === 'camp') list.obj(by, K_CAMP, b, null, px, py);
+      else list.obj(by - 0.01, K_BUILDING, b, this.spriteFor(b), px, py, k);
     }
     const cv = w.s.caravan;
-    const post = cv ? w.s.buildings.find((b) => b.type === 'tradepost') : undefined;
-    if (cv && post) {
-      const p = this.cam.toScreen(post.x + 4.2, post.y + 2.2);
-      list.call(post.y + 2.2, () => drawCart(g, p.x, p.y, S, time));
+    if (cv) {
+      for (const post of w.s.buildings) {
+        if (post.type !== 'tradepost') continue;
+        list.obj(post.y + 2.2, K_CART, null, null, cam.sx(post.x + 4.2), cam.sy(post.y + 2.2));
+        break;
+      }
     }
+  }
+
+  /** Dessine un objet de la liste (appelé dans l'ordre de profondeur). */
+  private paint(it: DrawItem): void {
+    const g = this.g;
+    const S = this.cam.scale;
+    const time = this.curTime;
+    switch (it.kind) {
+      case K_BUILDING:
+        this.paintBuilding(it.ref as Building, it.ref2 as Sprite, it.x, it.py, it.k);
+        break;
+      case K_CAMP:
+        this.drawCamp(this.curWorld!, it.ref as Building, time);
+        break;
+      case K_CART:
+        drawCart(g, it.x, it.py, S, time);
+        break;
+      case K_COLONIST: {
+        const c = it.ref as Colonist;
+        const carry = c.carry[0] ? RESOURCES[c.carry[0][0]].color : null;
+        drawColonist(g, it.x, it.py, S, c, time, it.flag, it.ref2 as string | null, carry, c.sick > 0);
+        break;
+      }
+      case K_WOLF:
+        drawWolf(g, it.x, it.py, S, it.ref as Wolf, time);
+        break;
+    }
+  }
+
+  private paintBuilding(b: Building, sp: Sprite, px: number, py: number, k: number): void {
+    const g = this.g;
+    const S = this.cam.scale;
+    const d = BUILDINGS[b.type];
+    const w = this.curWorld!;
+    const time = this.curTime;
+    g.drawImage(sp.canvas, px - sp.ox * k, py - sp.oy * k, (sp.canvas.width as number) * k, (sp.canvas.height as number) * k);
+    if (b.fire > 0) {
+      for (let f = 0; f < d.w; f++) drawFire(g, px + (f + 0.5) * S, py + S * 0.4, S, time + f, 1.4);
+      this.weather.smoke(b.x + d.w / 2, b.y - 0.5, 3);
+    }
+    if (isSite(b)) drawSiteBar(g, S, b, px, py - S * 0.6, d.w * S);
+    else if (d.housing && b.residents.length && this.weather.chimney(b, w)) this.weather.smoke(b.x + d.w * 0.75, b.y - 0.55, 1);
+    else if ((b.type === 'bakery' || b.type === 'forge' || b.type === 'smokehouse') && b.workers.length) this.weather.smoke(b.x + d.w * 0.75, b.y - 0.55, 1);
   }
 
   private drawCamp(w: World, b: Building, time: number): void {
@@ -297,37 +294,34 @@ export class Renderer {
     this.weather.smoke(b.x + 1, b.y + 0.7, 1);
   }
 
-  private collectPeople(w: World, dt: number, time: number, list: DrawList): void {
-    const g = this.g;
-    const S = this.cam.scale;
-    const seen = this.seen;
-    seen.clear();
+  private collectPeople(w: World, dt: number, list: DrawList): void {
+    const cam = this.cam;
+    const S = cam.scale;
+    const frame = this.frame;
     const lerp = Math.min(1, dt * 14);
     for (const c of w.s.colonists) {
-      seen.add(c.id);
       let d = this.disp.get(c.id);
       if (!d) {
-        d = { x: c.x, y: c.y, moving: false };
+        d = { x: c.x, y: c.y, moving: false, seen: frame };
         this.disp.set(c.id, d);
       }
+      d.seen = frame;
       const jump = Math.abs(c.x - d.x) + Math.abs(c.y - d.y) > 3;
       d.moving = c.plan[0]?.k === 'go' && c.path.length > 0;
       d.x = jump ? c.x : d.x + (c.x - d.x) * lerp;
       d.y = jump ? c.y : d.y + (c.y - d.y) * lerp;
       const st = c.plan[0];
       if (st && st.k === 'work' && INSIDE.has(st.fx) && !d.moving) continue;
-      const p = this.cam.toScreen(d.x + 0.5, d.y + 0.7);
-      if (p.x < -S || p.y < -S || p.x > this.cam.viewW + S || p.y > this.cam.viewH + S) continue;
+      const px = cam.sx(d.x + 0.5);
+      const py = cam.sy(d.y + 0.7);
+      if (px < -S || py < -S || px > cam.viewW + S || py > cam.viewH + S) continue;
       const job = c.workId ? w.building(c.workId)?.type : undefined;
       const hat = job ? (JOB_HAT[job] ?? null) : null;
-      const carry = c.carry[0] ? RESOURCES[c.carry[0][0]].color : null;
-      const moving = d.moving;
-      list.call(d.y + 0.7, () => drawColonist(g, p.x, p.y, S, c, time, moving, hat, carry, c.sick > 0));
+      list.obj(d.y + 0.7, K_COLONIST, c, hat, px, py, 1, d.moving);
     }
-    for (const id of this.disp.keys()) if (!seen.has(id)) this.disp.delete(id);
+    this.disp.forEach(this.pruneDisp);
     for (const wolf of w.s.wolves) {
-      const p = this.cam.toScreen(wolf.x + 0.5, wolf.y + 0.7);
-      list.call(wolf.y + 0.7, () => drawWolf(g, p.x, p.y, S, wolf, time));
+      list.obj(wolf.y + 0.7, K_WOLF, wolf, null, cam.sx(wolf.x + 0.5), cam.sy(wolf.y + 0.7));
     }
   }
 
