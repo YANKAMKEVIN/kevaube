@@ -51,7 +51,8 @@ export function dailyNature(w: World): void {
             continue;
           }
           cell.g += (w.hasEvent('drought') ? 0.5 : 1) / 14;
-          if (cell.g >= 1) cell.s = 2;
+          // Tolérance : 14 × (1/14) vaut 0,9999… en flottant, ce qui coûtait un jour de pousse.
+          if (cell.g >= 1 - 1e-9) cell.s = 2;
         } else if (cell.s === 2 && season === 3 && cal.dayOfSeason > 3) {
           cell.s = 0;
           cell.g = 0;
