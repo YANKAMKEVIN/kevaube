@@ -1,6 +1,9 @@
 // Parcours complet automatisé : écran titre → fondation → construction à la main →
 // fenêtres → sauvegarde → partie entière jouée par le bot jusqu'à la victoire →
 // rechargement de la sauvegarde → mode libre → parcours tactile sur téléphone.
+// Déterministe : graine fixe et horloge simulée (?clock=manual) ; la partie n'avance que
+// par `turbo`, jamais au rythme des images réelles. Deux lancements donnent la même victoire,
+// au même jour, avec la même empreinte de monde (E2E_EXPECT_DAY la vérifie si fournie).
 // Usage : npm run build && npm run e2e   (captures dans e2e/out/)
 import { spawn } from 'node:child_process';
 import { mkdirSync, rmSync } from 'node:fs';
@@ -13,7 +16,7 @@ const out = join(root, 'e2e', 'out');
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 const PORT = Number(process.env.E2E_PORT ?? 4321);
-const URL = `http://127.0.0.1:${PORT}/?seed=${process.env.E2E_SEED ?? 42}`;
+const URL = `http://127.0.0.1:${PORT}/?seed=${process.env.E2E_SEED ?? 42}&clock=manual`;
 const MAX_DAYS = Number(process.env.E2E_MAX_DAYS ?? 1400);
 const SEED_NAME = 'Clairval';
 
@@ -63,7 +66,14 @@ try {
   step('écran titre');
   await page.goto(URL);
   await page.waitForSelector('[data-testid=new-game]');
-  await page.waitForTimeout(1200);
+  {
+    const firstFrame = await page.evaluate(() => window.performance.getEntriesByName('kevaube:first-frame')[0]?.startTime ?? -1);
+    assert(firstFrame > 0, 'aucune image dessinée');
+    console.log(`   première image de l’écran titre à ${firstFrame.toFixed(0)} ms`);
+  }
+  // Le village de démo joue ses jours d'avance par tranches, sans bloquer l'affichage.
+  await page.waitForFunction(() => window.__kevaube.app.demoReady, null, { timeout: 20000 });
+  await page.waitForTimeout(600);
   await shot(page, '01-titre');
 
   step('fondation du village');
@@ -204,7 +214,10 @@ try {
   await page.waitForSelector('[data-testid=victory]', { timeout: 5000 });
   s = await summary(page);
   assert(s.victory, 'pas de victoire');
-  console.log(`   victoire au jour ${Math.floor(s.tick / 1200)} avec ${s.pop} habitants`);
+  const victoryDay = Math.floor(s.tick / 1200);
+  const print = await page.evaluate(() => window.__kevaube.fingerprint());
+  console.log(`   victoire au jour ${victoryDay} avec ${s.pop} habitants (empreinte ${print})`);
+  if (process.env.E2E_EXPECT_DAY) assert(victoryDay === Number(process.env.E2E_EXPECT_DAY), `victoire au jour ${victoryDay}, attendu ${process.env.E2E_EXPECT_DAY} : le parcours n’est plus déterministe`);
   await shot(page, '12-victoire');
 
   step('mode libre puis rechargement de la page (sauvegarde auto)');
@@ -243,7 +256,8 @@ try {
   assert(s.quality === 'basse', 'qualité non appliquée');
   await page.click('[data-testid=modal-close]');
 
-  step('onglet caché : la boucle s’arrête, puis reprend');
+  step('onglet caché : la boucle s’arrête, puis reprend (horloge réelle)');
+  await page.evaluate(() => window.__kevaube.manualClock(false));
   await page.click('[data-testid=speed-1]');
   await page.evaluate(() => {
     Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });

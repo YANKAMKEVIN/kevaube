@@ -1,4 +1,4 @@
-import type { Bot } from '../core/bot';
+import { Bot } from '../core/bot';
 import { TICKS_PER_DAY } from '../core/constants';
 import { newGame, step, type NewGameOptions } from '../core/sim';
 import type { World } from '../core/world';
@@ -15,13 +15,48 @@ export const DEMO: Required<Pick<NewGameOptions, 'seed' | 'mapId' | 'difficulty'
 /** Jours joués d'avance par le bot pour que la démo ait déjà quelques maisons. */
 export const DEMO_DAYS = 30;
 
-export function makeDemoWorld(bot: Bot): World {
-  const w = newGame(DEMO);
-  for (let i = 0; i < TICKS_PER_DAY * DEMO_DAYS; i++) {
-    bot.think(w);
-    step(w);
+/** Tics joués d'un bloc entre deux lectures de l'horloge pendant la mise en route. */
+const WARM_CHUNK = 120;
+
+/**
+ * Village de démonstration, mis en route sans bloquer le premier affichage :
+ * l'écran titre s'affiche tout de suite sur le campement de départ, puis les
+ * 30 jours d'avance sont joués par tranches de quelques millisecondes par image
+ * (le village se bâtit en accéléré derrière le titre). Chaque démo a son propre bot.
+ */
+export class DemoVillage {
+  readonly world: World = newGame(DEMO);
+  readonly bot = new Bot();
+  private left = TICKS_PER_DAY * DEMO_DAYS;
+
+  /** Les jours d'avance sont-ils tous joués ? */
+  get ready(): boolean {
+    return this.left === 0;
   }
-  return w;
+
+  /** Tics d'avance restant à jouer. */
+  get remaining(): number {
+    return this.left;
+  }
+
+  /** Joue d'avance pendant au plus `budgetMs` (horloge injectable pour les tests). Vrai une fois prêt. */
+  warm(budgetMs: number, now: () => number = () => performance.now()): boolean {
+    const until = now() + budgetMs;
+    while (this.left > 0) {
+      const n = Math.min(WARM_CHUNK, this.left);
+      for (let i = 0; i < n; i++) this.tick();
+      this.left -= n;
+      if (now() >= until) break;
+    }
+    if (this.left === 0) this.world.syncRng();
+    return this.ready;
+  }
+
+  /** Un tic de démo : le bot réfléchit, le monde avance. */
+  tick(): void {
+    this.bot.think(this.world);
+    step(this.world);
+  }
 }
 
 export function isDemoWorld(w: World | undefined): boolean {

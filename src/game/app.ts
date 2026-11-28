@@ -17,7 +17,7 @@ import { Controls, modeHint } from './controls';
 import { Milestones } from './milestones';
 import { ModalStack } from './modal-stack';
 import { Guide } from './guide';
-import { driftCamera, flash, isDemoWorld, makeDemoWorld } from './title';
+import { DemoVillage, driftCamera, flash, isDemoWorld } from './title';
 import { SafeStore, loadOptions, loadSeenTips, saveOptions } from './storage';
 import type { Host, ModalId, Mode, Options, Selection, SfxName } from './types';
 
@@ -41,13 +41,21 @@ export class App implements Host {
   private readonly milestones = new Milestones();
   private readonly clock = new FixedStep();
   private readonly budget = new FrameBudget();
-  private demoBot = new Bot();
+  private demo = new DemoVillage();
+  /** Temps de mise en route du village de démo accordé à chaque image (ms). */
+  static readonly DEMO_WARM_MS = 6;
   /** Le bot joue à la place du joueur (tests de bout en bout et démo). */
   autoplay = false;
+  /**
+   * Horloge simulée (tests) : les images réelles ne font plus avancer la partie,
+   * seul `turbo` le fait. Une même graine et les mêmes gestes donnent alors la même partie.
+   */
+  manualClock = false;
   private bot = new Bot();
   private readonly controls: Controls;
   private readonly guide: Guide;
   private rafId = 0;
+  private firstFrame = false;
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new Renderer(canvas);
@@ -55,7 +63,7 @@ export class App implements Host {
     this.audio.setVolumes(this.options.music, this.options.sfx);
     this.guide = new Guide(this, loadSeenTips(this.store));
     this.controls = new Controls(this);
-    this.world = makeDemoWorld(this.demoBot);
+    this.world = this.demo.world;
     const c = this.controls;
     this.input = new Input(canvas, () => this.renderer.cam, {
       tap: (x, y, touch) => c.onTap(x, y, touch),
@@ -100,7 +108,8 @@ export class App implements Host {
     if (this.hud) clear(this.hud.root);
     this.hud = null;
     if (!isDemoWorld(this.world)) {
-      this.world = makeDemoWorld(this.demoBot);
+      this.demo = new DemoVillage();
+      this.world = this.demo.world;
       this.renderer.reset();
     }
     const cam = this.renderer.cam;
@@ -295,6 +304,11 @@ export class App implements Host {
     this.rafId = requestAnimationFrame((t) => this.frame(t));
   }
 
+  /** Le village de démo a-t-il fini ses jours d'avance ? */
+  get demoReady(): boolean {
+    return this.demo.ready;
+  }
+
   /** La boucle d'images tourne-t-elle ? (faux quand l'onglet est caché) */
   get running(): boolean {
     return this.rafId !== 0;
@@ -308,6 +322,12 @@ export class App implements Host {
     this.simulate(dt);
     if (this.screen === 'title') driftCamera(this.renderer.cam, this.world, now / 1000, dt);
     this.draw(now, dt);
+    if (!this.firstFrame) {
+      this.firstFrame = true;
+      performance.mark('kevaube:first-frame');
+    }
+    // Après le dessin : la première image part sans attendre la démo.
+    if (this.screen === 'title' && !this.demo.ready) this.demo.warm(App.DEMO_WARM_MS);
     this.uiTimer -= dt;
     if (this.uiTimer <= 0) {
       this.uiTimer = 0.25;
@@ -318,10 +338,11 @@ export class App implements Host {
   private simulate(dt: number): void {
     const w = this.world;
     if (this.screen !== 'game' && this.screen !== 'title') return;
+    if (this.manualClock && this.screen === 'game') return;
     let n = this.clock.advance(dt, this.speed);
     if (n === 0) return;
     while (n-- > 0) {
-      if (this.screen === 'title') this.demoBot.think(w);
+      if (this.screen === 'title') this.demo.bot.think(w);
       else if (this.autoplay) this.bot.think(w);
       step(w);
       if (this.screen === 'game' && this.checkMilestones()) break;
