@@ -79,8 +79,9 @@ export class Bot {
       switch (b.type) {
         case 'chopper':
           want = s.stock.firewood < pop * (season >= 2 ? 9 : 5) ? d.maxWorkers : s.stock.firewood > pop * 14 ? 0 : 1;
-          // Garder du bois pour bâtir, sauf si le village va geler.
-          if (s.stock.wood < (s.stock.firewood < pop * 2 ? 8 : 40)) want = 0;
+          // Garder du bois pour bâtir, sauf si les bûches manquent : sans bûches, les maisons brûlent
+          // des rondins 2,5 fois plus vite et le bois n'atteint jamais aucun seuil (spirale sans fin).
+          if (s.stock.firewood >= pop * 2 && s.stock.wood < 40) want = 0;
           break;
         case 'school':
           want = hungry ? 1 : d.maxWorkers;
