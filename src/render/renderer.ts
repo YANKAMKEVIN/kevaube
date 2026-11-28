@@ -16,6 +16,7 @@ import { CHUNK, TerrainLayer } from './terrain';
 import { Weather } from './weather';
 import { drawFields, drawRoads, drawSiteBar, drawWater } from './ground';
 import { drawOverlay, type Overlay } from './overlay';
+import { DrawList } from './drawlist';
 
 export type Quality = 'basse' | 'moyenne' | 'haute';
 
@@ -39,7 +40,7 @@ export class Renderer {
   private lighting = new Lighting();
   private weather = new Weather();
   /** Conteneurs réutilisés d'une image à l'autre (pas d'allocation par frame). */
-  private items: { y: number; fn: () => void }[] = [];
+  private list = new DrawList();
   private seen = new Set<number>();
   dpr = 1;
   quality: Quality = 'haute';
@@ -134,14 +135,12 @@ export class Renderer {
     drawFields(g, cam, w, pal);
 
     // 2. Objets triés par profondeur.
-    const items = this.items;
-    items.length = 0;
-    this.collectNature(w, vis, pal, items);
-    this.collectBuildings(w, items, time);
-    this.collectPeople(w, dt, time, items);
-    items.sort((a, b) => a.y - b.y);
-    for (const it of items) it.fn();
-    items.length = 0;
+    const list = this.list;
+    list.clear();
+    this.collectNature(w, vis, pal, list);
+    this.collectBuildings(w, list, time);
+    this.collectPeople(w, dt, time, list);
+    list.flush(g);
 
     // 3. Météo, nuit, lumières.
     const cal = calendar(w.s.tick);
@@ -166,8 +165,7 @@ export class Renderer {
     return sp;
   }
 
-  private collectNature(w: World, vis: { x0: number; y0: number; x1: number; y1: number }, pal: SeasonPalette, items: { y: number; fn: () => void }[]): void {
-    const g = this.g;
+  private collectNature(w: World, vis: { x0: number; y0: number; x1: number; y1: number }, pal: SeasonPalette, list: DrawList): void {
     const s = w.s;
     const S = this.cam.scale;
     const B = this.bucket();
@@ -183,8 +181,7 @@ export class Renderer {
           const sp = this.treeSpr(kind, size, variant, pal);
           const jx = (h01(x, y, 3) - 0.5) * 0.4;
           const jy = (h01(x, y, 4) - 0.5) * 0.3;
-          const p = this.cam.toScreen(x + 0.5 + jx, y + 0.75 + jy);
-          items.push({ y: y + 0.75 + jy, fn: () => g.drawImage(sp.canvas, p.x - sp.ax * k, p.y - sp.ay * k, (sp.canvas.width as number) * k, (sp.canvas.height as number) * k) });
+          list.blit(y + 0.75 + jy, sp, this.cam.sx(x + 0.5 + jx), this.cam.sy(y + 0.75 + jy), k);
           continue;
         }
         const bt = s.bushType[i]!;
@@ -197,9 +194,7 @@ export class Renderer {
             sp = bushSprite(B, pal.bush, amt, bt === BUSH.herbs, winter);
             this.tSprites.set(key, sp);
           }
-          const spr = sp;
-          const p = this.cam.toScreen(x + 0.5, y + 0.7);
-          items.push({ y: y + 0.7, fn: () => g.drawImage(spr.canvas, p.x - spr.ax * k, p.y - spr.ay * k, (spr.canvas.width as number) * k, (spr.canvas.height as number) * k) });
+          list.blit(y + 0.7, sp, this.cam.sx(x + 0.5), this.cam.sy(y + 0.7), k);
           continue;
         }
         const t = s.terrain[i];
@@ -214,9 +209,7 @@ export class Renderer {
               sp = boulderSprite(B, variant, ore, pal.snow > 0.5);
               this.tSprites.set(key, sp);
             }
-            const spr = sp;
-            const p = this.cam.toScreen(x + 0.5, y + 0.95);
-            items.push({ y: y + 0.95, fn: () => g.drawImage(spr.canvas, p.x - spr.ax * k, p.y - spr.ay * k, (spr.canvas.width as number) * k, (spr.canvas.height as number) * k) });
+            list.blit(y + 0.95, sp, this.cam.sx(x + 0.5), this.cam.sy(y + 0.95), k);
           }
         }
       }
@@ -251,7 +244,7 @@ export class Renderer {
     return sp;
   }
 
-  private collectBuildings(w: World, items: { y: number; fn: () => void }[], time: number): void {
+  private collectBuildings(w: World, list: DrawList, time: number): void {
     const g = this.g;
     const S = this.cam.scale;
     const B = this.bucket();
@@ -263,29 +256,26 @@ export class Renderer {
       if (p.x > this.cam.viewW + S * 2 || p.y > this.cam.viewH + S * 5 || p.x + d.w * S < -S * 2 || p.y + d.h * S < -S * 2) continue;
       const by = b.y + d.h;
       if (b.type === 'camp') {
-        items.push({ y: by, fn: () => this.drawCamp(w, b, time) });
+        list.call(by, () => this.drawCamp(w, b, time));
         continue;
       }
       const sp = this.spriteFor(b);
-      items.push({
-        y: by - 0.01,
-        fn: () => {
-          g.drawImage(sp.canvas, p.x - sp.ox * k, p.y - sp.oy * k, (sp.canvas.width as number) * k, (sp.canvas.height as number) * k);
-          if (b.fire > 0) {
-            for (let f = 0; f < d.w; f++) drawFire(g, p.x + (f + 0.5) * S, p.y + S * 0.4, S, time + f, 1.4);
-            this.weather.smoke(b.x + d.w / 2, b.y - 0.5, 3);
-          }
-          if (isSite(b)) drawSiteBar(g, S, b, p.x, p.y - S * 0.6, d.w * S);
-          else if (d.housing && b.residents.length && this.weather.chimney(b, w)) this.weather.smoke(b.x + d.w * 0.75, b.y - 0.55, 1);
-          else if ((b.type === 'bakery' || b.type === 'forge' || b.type === 'smokehouse') && b.workers.length) this.weather.smoke(b.x + d.w * 0.75, b.y - 0.55, 1);
-        },
+      list.call(by - 0.01, () => {
+        g.drawImage(sp.canvas, p.x - sp.ox * k, p.y - sp.oy * k, (sp.canvas.width as number) * k, (sp.canvas.height as number) * k);
+        if (b.fire > 0) {
+          for (let f = 0; f < d.w; f++) drawFire(g, p.x + (f + 0.5) * S, p.y + S * 0.4, S, time + f, 1.4);
+          this.weather.smoke(b.x + d.w / 2, b.y - 0.5, 3);
+        }
+        if (isSite(b)) drawSiteBar(g, S, b, p.x, p.y - S * 0.6, d.w * S);
+        else if (d.housing && b.residents.length && this.weather.chimney(b, w)) this.weather.smoke(b.x + d.w * 0.75, b.y - 0.55, 1);
+        else if ((b.type === 'bakery' || b.type === 'forge' || b.type === 'smokehouse') && b.workers.length) this.weather.smoke(b.x + d.w * 0.75, b.y - 0.55, 1);
       });
     }
     const cv = w.s.caravan;
     const post = cv ? w.s.buildings.find((b) => b.type === 'tradepost') : undefined;
     if (cv && post) {
       const p = this.cam.toScreen(post.x + 4.2, post.y + 2.2);
-      items.push({ y: post.y + 2.2, fn: () => drawCart(g, p.x, p.y, S, time) });
+      list.call(post.y + 2.2, () => drawCart(g, p.x, p.y, S, time));
     }
   }
 
@@ -307,7 +297,7 @@ export class Renderer {
     this.weather.smoke(b.x + 1, b.y + 0.7, 1);
   }
 
-  private collectPeople(w: World, dt: number, time: number, items: { y: number; fn: () => void }[]): void {
+  private collectPeople(w: World, dt: number, time: number, list: DrawList): void {
     const g = this.g;
     const S = this.cam.scale;
     const seen = this.seen;
@@ -332,12 +322,12 @@ export class Renderer {
       const hat = job ? (JOB_HAT[job] ?? null) : null;
       const carry = c.carry[0] ? RESOURCES[c.carry[0][0]].color : null;
       const moving = d.moving;
-      items.push({ y: d.y + 0.7, fn: () => drawColonist(g, p.x, p.y, S, c, time, moving, hat, carry, c.sick > 0) });
+      list.call(d.y + 0.7, () => drawColonist(g, p.x, p.y, S, c, time, moving, hat, carry, c.sick > 0));
     }
     for (const id of this.disp.keys()) if (!seen.has(id)) this.disp.delete(id);
     for (const wolf of w.s.wolves) {
       const p = this.cam.toScreen(wolf.x + 0.5, wolf.y + 0.7);
-      items.push({ y: wolf.y + 0.7, fn: () => drawWolf(g, p.x, p.y, S, wolf, time) });
+      list.call(wolf.y + 0.7, () => drawWolf(g, p.x, p.y, S, wolf, time));
     }
   }
 
