@@ -47,10 +47,21 @@ export class Hud {
     clear(this.root);
     this.buildTopbar();
     this.resbar = h('div', { class: 'resbar', testid: 'resbar' });
-    this.chapterEl = h('div', { class: 'chapter parch', testid: 'chapter' });
-    this.chapterEl.addEventListener('click', () => this.chapterEl.classList.toggle('min'));
-    // Sur téléphone, le chapitre se replie pour laisser voir le village (un toucher le déplie).
-    if (window.innerWidth < 640) this.chapterEl.classList.add('min');
+    // Le chapitre se replie et se déplie au toucher, au clic, ou avec Entrée quand il a le focus.
+    this.chapterEl = h('div', { class: 'chapter parch', testid: 'chapter', role: 'button', tabindex: 0, 'aria-label': 'Objectifs du chapitre (replier ou déplier)' });
+    const fold = (min?: boolean): void => {
+      this.chapterEl.classList.toggle('min', min);
+      this.chapterEl.setAttribute('aria-expanded', String(!this.chapterEl.classList.contains('min')));
+    };
+    this.chapterEl.addEventListener('click', () => fold());
+    this.chapterEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        fold();
+      }
+    });
+    // Sur téléphone, debout ou couché, le chapitre se replie pour laisser voir le village.
+    fold(window.innerWidth < 640 || window.innerHeight < 500);
     this.buildDock();
     this.builder = new BuildDrawer(host, (text, tone) => this.toast(text, tone));
     this.drawer = this.builder.el;
@@ -92,7 +103,7 @@ export class Hud {
     for (const t of TOOLS) {
       const b = h(
         'button',
-        { testid: `tool-${t.id}`, onclick: () => this.onTool(t.id, t.modal) },
+        { testid: `tool-${t.id}`, onclick: (e: Event) => this.onTool(t.id, t.modal, (e as MouseEvent).detail === 0) },
         h('span', { class: 'ico', html: ICONS[t.icon] }),
         t.label,
       );
@@ -101,7 +112,8 @@ export class Hud {
     }
   }
 
-  private onTool(id: string, modal?: ModalId): void {
+  /** `keyboard` : outil choisi avec Entrée ou la touche B (le focus suit dans le tiroir). */
+  private onTool(id: string, modal?: ModalId, keyboard = false): void {
     const host = this.host;
     host.sfx('click');
     if (modal) {
@@ -116,6 +128,7 @@ export class Hud {
       if (!open) host.setMode({ k: 'none' });
       this.builder.invalidate();
       this.update();
+      if (open && keyboard) (this.drawer.querySelector('.tabs .on') as HTMLElement | null)?.focus();
       return;
     }
     this.drawer.classList.remove('open');
@@ -172,6 +185,13 @@ export class Hud {
     if (this.resbar.style.top !== `${resTop}px`) this.resbar.style.top = `${resTop}px`;
     const chTop = resTop + this.resbar.offsetHeight + 8;
     if (this.chapterEl.style.top !== `${chTop}px`) this.chapterEl.style.top = `${chTop}px`;
+    // La fiche (à droite) commence sous la barre d'état, même repliée sur deux rangées (téléphone couché) :
+    // elle ne cache plus les boutons de vitesse ni le menu. Sur téléphone debout, elle est ancrée en bas (CSS).
+    const panelTop = window.innerWidth >= 640 ? `${resTop}px` : '';
+    if (this.panel.style.top !== panelTop) {
+      this.panel.style.top = panelTop;
+      this.panel.style.maxHeight = panelTop ? `calc(100% - ${resTop + 84}px - var(--safe-bottom))` : '';
+    }
   }
 
   private updateRes(): void {

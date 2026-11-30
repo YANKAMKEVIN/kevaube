@@ -8,6 +8,10 @@ export interface InputHandlers {
   dragMove(sx: number, sy: number): void;
   dragEnd(): void;
   key(e: KeyboardEvent): void;
+  /** Faux quand une fenêtre a la main : les flèches ne déplacent plus la carte derrière elle. */
+  canPan(): boolean;
+  /** La carte vient de défiler au clavier. */
+  panned?(): void;
 }
 
 interface Ptr {
@@ -44,14 +48,24 @@ export class Input {
     on('wheel', (e) => this.wheel(e), { passive: false });
     on('contextmenu', (e) => e.preventDefault());
     const kd = (e: KeyboardEvent): void => {
-      if ((e.target as HTMLElement)?.tagName === 'INPUT') return;
-      this.keysDown.add(e.key.toLowerCase());
+      // Champ de saisie, curseur ou case à cocher : seule Échap (fermer la fenêtre) lui échappe.
+      if ((e.target as HTMLElement)?.tagName === 'INPUT' && e.key !== 'Escape') return;
+      if (hd.canPan()) this.keysDown.add(e.key.toLowerCase());
       hd.key(e);
     };
     const ku = (e: KeyboardEvent): void => void this.keysDown.delete(e.key.toLowerCase());
+    // Fenêtre quittée (Alt+Tab, onglet caché) touche enfoncée : son relâchement n'arrivera jamais ici.
+    const forget = (): void => this.keysDown.clear();
     window.addEventListener('keydown', kd);
     window.addEventListener('keyup', ku);
-    this.disposers.push(() => window.removeEventListener('keydown', kd), () => window.removeEventListener('keyup', ku));
+    window.addEventListener('blur', forget);
+    document.addEventListener('visibilitychange', forget);
+    this.disposers.push(
+      () => window.removeEventListener('keydown', kd),
+      () => window.removeEventListener('keyup', ku),
+      () => window.removeEventListener('blur', forget),
+      () => document.removeEventListener('visibilitychange', forget),
+    );
   }
 
   dispose(): void {
@@ -61,13 +75,21 @@ export class Input {
   /** Déplacement continu au clavier (flèches / ZQSD). */
   tick(dt: number): void {
     const k = this.keysDown;
+    if (k.size === 0) return;
+    if (!this.hd.canPan()) {
+      k.clear();
+      return;
+    }
     let dx = 0;
     let dy = 0;
     if (k.has('arrowleft') || k.has('q') || k.has('a')) dx -= 1;
     if (k.has('arrowright') || k.has('d')) dx += 1;
     if (k.has('arrowup') || k.has('z') || k.has('w')) dy -= 1;
     if (k.has('arrowdown') || k.has('s')) dy += 1;
-    if (dx || dy) this.cam().pan(-dx * 700 * dt, -dy * 700 * dt);
+    if (dx || dy) {
+      this.cam().pan(-dx * 700 * dt, -dy * 700 * dt);
+      this.hd.panned?.();
+    }
   }
 
   private local(e: PointerEvent | WheelEvent): { x: number; y: number } {

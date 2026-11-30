@@ -147,7 +147,7 @@ function builtPart(host: Host, w: World, b: Building): HTMLElement[] {
         'div',
         { class: 'row', style: 'margin:6px 0' },
         h('span', {}, 'Ouvriers'),
-        h('div', { class: 'stepper' }, h('button', { testid: 'workers-minus', onclick: step(-1), 'aria-label': 'Moins' }, '−'), h('b', { testid: 'workers-want' }, `${b.workers.length} / ${b.want}`), h('button', { testid: 'workers-plus', onclick: step(1), 'aria-label': 'Plus' }, '+')),
+        h('div', { class: 'stepper' }, h('button', { testid: 'workers-minus', onclick: step(-1), 'aria-label': 'Moins d’ouvriers' }, '−'), h('b', { testid: 'workers-want' }, `${b.workers.length} / ${b.want}`), h('button', { testid: 'workers-plus', onclick: step(1), 'aria-label': 'Plus d’ouvriers' }, '+')),
         h('span', { class: 'muted' }, `max ${d.maxWorkers}`),
       ),
     );

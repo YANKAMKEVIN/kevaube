@@ -43,6 +43,13 @@ export class Camera {
     return { x: (sx - this.viewW / 2) / this.scale + this.x, y: (sy - this.viewH / 2) / this.scale + this.y };
   }
 
+  /** Centre la vue sur un point du monde (en tuiles), sans sortir de la carte. */
+  centerOn(tx: number, ty: number): void {
+    this.x = tx;
+    this.y = ty;
+    this.clamp();
+  }
+
   pan(dxPx: number, dyPx: number): void {
     this.x -= dxPx / this.scale;
     this.y -= dyPx / this.scale;

@@ -42,6 +42,8 @@ jobs:
           # Graine 42 + horloge simulée : la victoire tombe toujours ce jour-là.
           # À mettre à jour si le gameplay ou le bot changent volontairement.
           E2E_EXPECT_DAY: 366
+      - name: Accessibilité (clavier, appuis longs, au doigt sur 7 tailles d'écran)
+        run: npm run e2e:acces
       - uses: actions/upload-artifact@v4
         if: always()
         with:

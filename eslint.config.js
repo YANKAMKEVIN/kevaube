@@ -15,6 +15,6 @@ export default tseslint.config(
   },
   {
     files: ['e2e/**/*.mjs'],
-    languageOptions: { globals: { console: 'readonly', process: 'readonly', window: 'readonly', document: 'readonly', setTimeout: 'readonly', fetch: 'readonly', getComputedStyle: 'readonly', Image: 'readonly', localStorage: 'readonly', clearTimeout: 'readonly', Event: 'readonly' } },
+    languageOptions: { globals: { console: 'readonly', process: 'readonly', window: 'readonly', document: 'readonly', setTimeout: 'readonly', fetch: 'readonly', getComputedStyle: 'readonly', innerWidth: 'readonly', innerHeight: 'readonly', Image: 'readonly', localStorage: 'readonly', clearTimeout: 'readonly', Event: 'readonly' } },
   },
 );
