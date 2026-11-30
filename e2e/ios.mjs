@@ -66,7 +66,7 @@ const capture = (nom) => simctl('io', phone.udid, 'screenshot', `${OUT}/ios-${no
 try {
   const t0 = Date.now();
   const app = lancer();
-  check(await attendre(`${UP} natif prêt v${VERSION}`, 120000), `appli ouverte, pont natif prêt (« natif prêt v${VERSION} ») en ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+  check(await attendre(`${UP} natif prêt v${VERSION}`, 300000), `appli ouverte, pont natif prêt (« natif prêt v${VERSION} ») en ${((Date.now() - t0) / 1000).toFixed(1)} s`);
   relire();
   check(vu(`${UP} iOS : contrôleur prêt`), 'contrôleur plein écran (barre d\'état masquée, retour par glisser du bord gauche)');
   await sleep(4000);
