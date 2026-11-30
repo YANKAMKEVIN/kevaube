@@ -2,6 +2,7 @@ import { BUILDINGS, type BuildingType } from '../data/buildings';
 import { RESOURCES, type ResId } from '../data/resources';
 import type { TechId } from '../data/techs';
 import { isAdult } from './colonists';
+import { isDry, productiveWoodcutters } from './bot-wood';
 import { Commands } from './commands';
 import { isSite } from './construction';
 import { canTrade } from './events';
@@ -43,6 +44,12 @@ export class Bot {
       const e = w.entry(b);
       if (!reach[w.idx(e.x, e.y)]) Commands.demolish(w, b.id);
     }
+    // Une cabane de bûcheron sans arbre mûr ni forestier voisin ne produira plus rien :
+    // on la rase dès qu'une cabane productive a pris le relais (ses bûcherons y travailleront).
+    if (productiveWoodcutters(w) < 1) return;
+    for (const b of [...w.s.buildings]) {
+      if (b.type === 'woodcutter' && b.built && isDry(w, b) && !nearType(w, 'forester', b.x, b.y, 7)) Commands.demolish(w, b.id);
+    }
   }
 
   private research(w: World): void {
@@ -70,6 +77,9 @@ export class Bot {
     const hungry = food < pop * 10;
     const season = w.cal().season;
     const sites = s.buildings.filter(isSite).length;
+    // Chantiers en attente mais personne de libre pour bâtir : on rappelle forestiers et carriers
+    // (sinon un petit village peut rester des centaines de jours sans bâtisseur).
+    const noCrew = sites > 0 && s.colonists.filter((c) => isAdult(c) && c.workId === 0).length < 2;
     Commands.setBuilders(w, sites > 0 ? Math.max(2, Math.min(8, Math.round(pop / 5))) : 0);
     for (const b of s.buildings) {
       if (!b.built) continue;
@@ -95,11 +105,17 @@ export class Bot {
         case 'mine':
           want = s.stock.ore < 40 ? d.maxWorkers : 1;
           break;
+        case 'forester':
+          if (noCrew) want = 0;
+          break;
         case 'quarry':
-          want = s.stock.stone < 150 ? d.maxWorkers : w.used('goods') > w.capacity('goods') * 0.85 ? 0 : 1;
+          if (noCrew && s.stock.stone >= 40) want = 0;
+          else want = s.stock.stone < 150 ? d.maxWorkers : w.used('goods') > w.capacity('goods') * 0.85 ? 0 : 1;
           break;
         case 'woodcutter':
-          want = s.stock.wood < 220 ? d.maxWorkers : s.stock.wood > 400 && w.used('goods') > w.capacity('goods') * 0.8 ? 0 : 1;
+          // Forêt épuisée alentour : ses bûcherons iront dans une cabane qui a encore des arbres.
+          if (isDry(w, b) && productiveWoodcutters(w) > 0) want = 0;
+          else want = s.stock.wood < 220 ? d.maxWorkers : s.stock.wood > 400 && w.used('goods') > w.capacity('goods') * 0.8 ? 0 : 1;
           break;
         case 'tavern':
         case 'watchtower':
@@ -123,8 +139,11 @@ export class Bot {
     switch (t) {
       case 'woodcutter': {
         const n = w.s.buildings.filter((b) => b.type === 'woodcutter').length;
-        const base = 1 + +(pop > 18) + +(pop > 34);
-        return w.s.stock.wood < 60 && pop > 14 && w.s.buildings.every((b) => b.built || b.type !== 'woodcutter') ? Math.min(6, Math.max(base, n + 1)) : base;
+        // Les cabanes dont la forêt est épuisée ne comptent pas : il faut en bâtir une ailleurs.
+        const dry = w.s.buildings.filter((b) => b.type === 'woodcutter' && b.built && isDry(w, b)).length;
+        // Au plus deux cabanes de relève : la forêt repousse autour des anciennes (forestiers).
+        const base = 1 + +(pop > 18) + +(pop > 34) + Math.min(2, dry);
+        return w.s.stock.wood < 60 && pop > 14 && w.s.buildings.every((b) => b.built || b.type !== 'woodcutter') ? Math.min(6 + Math.min(2, dry), Math.max(base, n + 1)) : base;
       }
       case 'gatherer':
         return 1 + +(pop > 14) + +(pop > 30);
@@ -136,7 +155,7 @@ export class Bot {
         return w.s.stock.firewood < pop * 6 && w.s.stock.wood > 40 && n < 5 && w.s.buildings.every((b) => b.built || b.type !== 'chopper') ? Math.max(base, n + 1) : base;
       }
       case 'forester':
-        return pop >= 8 ? w.s.buildings.filter((b) => b.type === 'woodcutter').length : 0;
+        return pop >= 8 ? Math.min(8, w.s.buildings.filter((b) => b.type === 'woodcutter').length) : 0;
       case 'hunter':
         return +(pop >= 11) + +(pop > 28);
       case 'quarry':
@@ -235,6 +254,12 @@ function reserveOf(r: ResId, pop: number): number {
 }
 
 export function findSpot(w: World, type: BuildingType): { x: number; y: number } | null {
+  // Un grand village peut avoir rempli les abords du campement : le Grand Phare, indispensable
+  // à la victoire, est alors cherché plus loin (et sans exiger une case libre tout autour).
+  return spotWithin(w, type, 30, true) ?? (type === 'lighthouse' ? (spotWithin(w, type, 60, true) ?? spotWithin(w, type, 60, false)) : null);
+}
+
+function spotWithin(w: World, type: BuildingType, maxDist: number, ring: boolean): { x: number; y: number } | null {
   const d = BUILDINGS[type];
   const camp = w.s.buildings.find((b) => b.type === 'camp');
   const cx = camp ? camp.x : w.w >> 1;
@@ -245,9 +270,9 @@ export function findSpot(w: World, type: BuildingType): { x: number; y: number }
   for (let y = 2; y < w.h - d.h - 2; y++) {
     for (let x = 2; x < w.w - d.w - 2; x++) {
       const dist = Math.hypot(x - cx, y - cy);
-      if (dist > 30) continue;
+      if (dist > maxDist) continue;
       if (!canPlace(w, type, x, y).ok) continue;
-      if (!ringFree(w, x, y, d.w, d.h)) continue;
+      if (ring && !ringFree(w, x, y, d.w, d.h)) continue;
       // Les producteurs doivent rester près d'un dépôt : moins de marche pour chaque charge.
       let ds = dist;
       if (producer) for (const b of stores) ds = Math.min(ds, Math.hypot(x - b.x, y - b.y));
@@ -299,8 +324,15 @@ function score(w: World, type: BuildingType, x: number, y: number): number {
   switch (type) {
     case 'woodcutter':
       return around((i) => s.trees[i]! >= 60) * 0.6;
-    case 'forester':
-      return around((i) => s.trees[i]! > 0) * 0.2 + nearType(w, 'woodcutter', mx, my) * 0;
+    case 'forester': {
+      // Au pied d'une cabane de bûcheron qui n'a pas encore de forestier : la forêt qu'elle abat repousse.
+      let v = around((i) => s.trees[i]! > 0) * 0.2;
+      for (const b of s.buildings) {
+        if (b.type !== 'woodcutter' || nearType(w, 'forester', b.x, b.y, 7)) continue;
+        v += Math.max(0, 30 - Math.hypot(b.x - mx, b.y - my) * 4);
+      }
+      return v;
+    }
     case 'gatherer':
       return around((i) => s.bushType[i] !== BUSH.none) * 2;
     case 'hunter':
@@ -335,8 +367,8 @@ function score(w: World, type: BuildingType, x: number, y: number): number {
   }
 }
 
-function nearType(w: World, type: BuildingType, x: number, y: number): number {
+function nearType(w: World, type: BuildingType, x: number, y: number, r = 12): number {
   let n = 0;
-  for (const b of w.s.buildings) if (b.type === type && Math.hypot(b.x - x, b.y - y) < 12) n++;
+  for (const b of w.s.buildings) if (b.type === type && Math.hypot(b.x - x, b.y - y) < r) n++;
   return n;
 }
