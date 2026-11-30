@@ -48,9 +48,10 @@ initNatif({
     else app.openModal('menu');
   },
   veille(active) {
-    // La sauvegarde et la coupure du son passent déjà par visibilitychange (App.onVisibility) ;
-    // au retour, la partie attend sur le menu de pause plutôt que de repartir d'un coup.
+    // La WebView ne prévient pas toujours la page (visibilitychange) : on applique la même chose
+    // qu'un onglet caché (sauvegarde, boucle et son arrêtés), et la partie attend sur la pause.
     if (active && app.inGame() && !app.modalOpen()) app.openModal('menu');
+    app.onVisibility(active);
   },
 });
 
