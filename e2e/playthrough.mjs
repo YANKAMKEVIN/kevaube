@@ -5,38 +5,24 @@
 // par `turbo`, jamais au rythme des images réelles. Deux lancements donnent la même victoire,
 // au même jour, avec la même empreinte de monde (E2E_EXPECT_DAY la vérifie si fournie).
 // Usage : npm run build && npm run e2e   (captures dans e2e/out/)
-import { spawn } from 'node:child_process';
 import { mkdirSync, rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { chromium } from 'playwright';
+import { demarreServeur } from './serveur.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const out = join(root, 'e2e', 'out');
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
-const PORT = Number(process.env.E2E_PORT ?? 4321);
-const URL = `http://127.0.0.1:${PORT}/?seed=${process.env.E2E_SEED ?? 42}&clock=manual`;
+const server = await demarreServeur(root);
+const URL = `${server.base}/?seed=${process.env.E2E_SEED ?? 42}&clock=manual`;
 const MAX_DAYS = Number(process.env.E2E_MAX_DAYS ?? 1400);
 const SEED_NAME = 'Clairval';
 
 const step = (msg) => console.log(`▸ ${msg}`);
 function assert(cond, msg) {
   if (!cond) throw new Error(`Échec : ${msg}`);
-}
-
-const server = spawn(process.execPath, [join(root, 'node_modules', 'vite', 'bin', 'vite.js'), 'preview', '--port', String(PORT), '--strictPort', '--host', '127.0.0.1'], { cwd: root, stdio: 'ignore' });
-{
-  const until = Date.now() + 30000;
-  for (;;) {
-    try {
-      if ((await fetch(URL)).ok) break;
-    } catch {
-      /* pas encore prêt */
-    }
-    if (Date.now() > until) throw new Error('le serveur de prévisualisation ne répond pas');
-    await new Promise((r) => setTimeout(r, 250));
-  }
 }
 
 const launchOpts = process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {};
@@ -323,5 +309,5 @@ try {
   process.exitCode = 1;
 } finally {
   await browser.close();
-  server.kill();
+  server.stop();
 }
