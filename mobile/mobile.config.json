@@ -1,0 +1,8 @@
+{
+  "$comment": "Kit mobile : source de l'icône = le village de démo de l'écran titre (dessiné par le code, capturé une fois dans mobile/icone-source.webp), recadré sur les maisons du rivage. appId et nom : capacitor.config.json.",
+  "icon": {
+    "background": "mobile/icone-source.webp",
+    "backgroundCrop": { "left": 150, "top": 80, "width": 760, "height": 760 },
+    "color": "#120e0a"
+  }
+}
