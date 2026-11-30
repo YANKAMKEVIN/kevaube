@@ -65,7 +65,7 @@ export class BuildDrawer {
           class: `bcard${unlocked ? '' : ' locked'}${afford(t) ? '' : ' cant'}${sel === t ? ' sel' : ''}`,
           testid: `bcard-${t}`,
           title: d.desc,
-          onclick: () => {
+          onclick: (e: Event) => {
             if (!unlocked) {
               host.sfx('deny');
               this.toast(`${d.label} : il faut d'abord découvrir « ${TECHS[d.tech!].label} ».`, 'bad');
@@ -73,7 +73,11 @@ export class BuildDrawer {
             }
             host.sfx('click');
             this.el.classList.remove('open');
+            const keyboard = (e as MouseEvent).detail === 0;
+            if (this.el.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
             host.setMode(sel === t ? { k: 'none' } : { k: 'build', type: t });
+            // Choisi au clavier (Entrée) : on vise au clavier tout de suite.
+            if (keyboard) host.aimWithKeys?.();
             this.key = '';
           },
         },

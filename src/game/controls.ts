@@ -31,6 +31,8 @@ export class Controls {
   private roadDrag: { x0: number; y0: number; tiles: (Tile & { ok: boolean })[] } | null = null;
   /** Surimpression réutilisée d'une image à l'autre. */
   private readonly ov: Overlay = {};
+  /** Visée au clavier : l'aperçu suit le centre de l'écran (flèches pour viser, Entrée pour bâtir). */
+  private kbAim = false;
 
   constructor(private readonly host: ControlsHost) {}
 
@@ -38,6 +40,39 @@ export class Controls {
   resetGesture(): void {
     this.roadDrag = null;
     this.hoverTile = null;
+    this.kbAim = false;
+  }
+
+  /** Passe à la visée au clavier si un bâtiment est en main (l'aperçu se place au centre de l'écran). */
+  aimWithKeys(): void {
+    if (this.host.mode.k !== 'build' || this.kbAim) return;
+    this.kbAim = true;
+    this.host.hud?.hint('Flèches : viser · Entrée : bâtir · Échap : terminer.', {
+      label: 'Terminer',
+      run: () => {
+        this.host.setMode({ k: 'none' });
+        this.host.hud?.closeDrawer();
+      },
+    });
+  }
+
+  /** Place l'aperçu au centre de l'écran (sans objet temporaire quand il existe déjà). */
+  private aimAtCenter(): void {
+    const m = this.host.mode;
+    if (m.k !== 'build') return;
+    const cam = this.host.renderer.cam;
+    const d = BUILDINGS[m.type];
+    const x = Math.round(cam.x - d.w / 2);
+    const y = Math.round(cam.y - d.h / 2);
+    if (this.hoverTile) {
+      this.hoverTile.x = x;
+      this.hoverTile.y = y;
+    } else this.hoverTile = { x, y };
+  }
+
+  /** Visée au clavier : vrai tant que l'aperçu suit le centre de l'écran. */
+  get aimingWithKeys(): boolean {
+    return this.kbAim;
   }
 
   private tileAt(sx: number, sy: number): Tile {
@@ -56,6 +91,7 @@ export class Controls {
 
   onHover(sx: number, sy: number): void {
     if (!this.host.inGame()) return;
+    this.kbAim = false;
     this.hoverTile = this.originFor(sx, sy);
   }
 
@@ -160,7 +196,12 @@ export class Controls {
       } else if (host.selection) host.select(null);
       else host.openModal('menu');
     } else if (host.modalOpen()) return;
-    else if (k === ' ') {
+    else if (k === 'enter' && host.mode.k === 'build' && !onControl(e.target)) {
+      // Entrée sur la carte (pas sur un bouton) : la première vise au centre, les suivantes bâtissent.
+      e.preventDefault();
+      if (!this.kbAim) this.aimWithKeys();
+      else this.onTap(this.host.renderer.cam.viewW / 2, this.host.renderer.cam.viewH / 2);
+    } else if (k === ' ') {
       e.preventDefault();
       host.togglePause();
     } else if (k >= '1' && k <= '4') host.setSpeed([1, 2, 4, 8][Number(k) - 1]!);
@@ -180,6 +221,7 @@ export class Controls {
     ov.selectedColonist = undefined;
     if (!host.inGame()) return ov;
     const m = host.mode;
+    if (m.k === 'build' && this.kbAim) this.aimAtCenter();
     if (m.k === 'build' && this.hoverTile) {
       const { x, y } = this.hoverTile;
       ov.ghost = { type: m.type, x, y, ok: Commands.canBuild(host.world, m.type, x, y).ok };
@@ -190,6 +232,12 @@ export class Controls {
     if (s?.k === 'colonist') ov.selectedColonist = s.id;
     return ov;
   }
+}
+
+/** La cible d'une touche est-elle un bouton ou un champ (qui gère lui-même Entrée) ? */
+function onControl(t: EventTarget | null): boolean {
+  if (typeof HTMLElement === 'undefined' || !(t instanceof HTMLElement)) return false;
+  return /^(BUTTON|INPUT|SELECT|TEXTAREA|A)$/.test(t.tagName) || t.getAttribute('role') === 'button';
 }
 
 /** Tracé en L d'un chemin de (x0, y0) à (x1, y1) : d'abord l'axe le plus long, sans doublon. */

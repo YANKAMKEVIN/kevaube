@@ -23,8 +23,8 @@ export function slotLabel(store: SlotStore, s: Slot): string {
 
 /** Contenu d'une fenêtre modale. Recréé à chaque ouverture et rafraîchi périodiquement. */
 export function modalContent(host: Host, id: ModalId, store: SlotStore): HTMLElement {
-  const sheet = h('div', { class: 'sheet parch', testid: `modal-${id}` });
-  sheet.append(h('button', { class: 'close', style: 'position:absolute;right:12px;top:12px;border:0;background:rgba(90,60,30,.15);width:34px;height:34px;border-radius:50%;color:var(--ink);font-weight:900', 'aria-label': 'Fermer', testid: 'modal-close', onclick: () => host.closeModal() }, '✕'));
+  const sheet = h('div', { class: 'sheet parch', testid: `modal-${id}`, role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': `titre-${id}` });
+  sheet.append(h('button', { class: 'close', 'aria-label': 'Fermer', testid: 'modal-close', onclick: () => host.closeModal() }, '✕'));
   switch (id) {
     case 'research':
       research(host, sheet);
@@ -51,6 +51,8 @@ export function modalContent(host: Host, id: ModalId, store: SlotStore): HTMLEle
       help(sheet);
       break;
   }
+  const title = sheet.querySelector('h2');
+  if (title) title.id = `titre-${id}`;
   return sheet;
 }
 
@@ -118,9 +120,9 @@ function people(host: Host, el: HTMLElement): void {
       h(
         'div',
         { class: 'stepper' },
-        h('button', { testid: 'builders-minus', onclick: () => { Commands.setBuilders(w, builders - 1); host.openModal('people'); } }, '−'),
+        h('button', { testid: 'builders-minus', 'aria-label': 'Moins de bâtisseurs', onclick: () => { Commands.setBuilders(w, builders - 1); host.openModal('people'); } }, '−'),
         h('b', {}, String(builders)),
-        h('button', { testid: 'builders-plus', onclick: () => { Commands.setBuilders(w, builders + 1); host.openModal('people'); } }, '+'),
+        h('button', { testid: 'builders-plus', 'aria-label': 'Plus de bâtisseurs', onclick: () => { Commands.setBuilders(w, builders + 1); host.openModal('people'); } }, '+'),
       ),
     ),
   );
@@ -237,7 +239,7 @@ function options(host: Host, el: HTMLElement): void {
   const o = host.options;
   el.append(h('h2', {}, 'Options'));
   const slider = (label: string, v: number, set: (n: number) => void): HTMLElement => {
-    const input = h('input', { type: 'range', min: 0, max: 100, value: Math.round(v * 100), style: 'flex:1' });
+    const input = h('input', { type: 'range', min: 0, max: 100, value: Math.round(v * 100), style: 'flex:1', 'aria-label': label });
     input.addEventListener('input', () => set(Number(input.value) / 100));
     return h('div', { class: 'row', style: 'margin:8px 0' }, h('span', { style: 'width:90px' }, label), input);
   };
@@ -260,7 +262,7 @@ export const HELP: [string, string][] = [
   ['Travail', "Touchez un atelier pour régler le nombre d'ouvriers. Les adultes sans poste deviennent bâtisseurs ou ramassent du bois."],
   ['L’hiver', 'Il fait froid, la nourriture ne pousse plus. Avant les neiges : bûches de chauffe (fendeur), maisons solides, manteaux et des réserves pour plusieurs semaines.'],
   ['Le savoir', "La Maison du savoir produit du savoir. Choisissez un projet dans « Savoir » pour débloquer champs, maisons de pierre, forge et la suite."],
-  ['Commandes', 'Glisser pour se déplacer, pincer ou molette pour zoomer. Clavier : Espace = pause, 1-4 = vitesse, B = bâtir, R = chemins, Échap = annuler.'],
+  ['Commandes', 'Glisser pour se déplacer, pincer ou molette pour zoomer. Clavier : Espace = pause, 1-4 = vitesse, B = bâtir, flèches puis Entrée = viser et poser le bâtiment, R = chemins, Tab = parcourir les boutons, Échap = annuler.'],
 ];
 
 function help(el: HTMLElement): void {

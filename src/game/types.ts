@@ -21,6 +21,8 @@ export interface Host {
   selection: Selection;
   setSpeed(n: number): void;
   setMode(m: Mode): void;
+  /** Bâtiment choisi au clavier : l'aperçu suit le centre de l'écran (flèches, puis Entrée). */
+  aimWithKeys?(): void;
   select(s: Selection): void;
   focus(x: number, y: number): void;
   openModal(id: ModalId): void;

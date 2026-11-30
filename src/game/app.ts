@@ -3,26 +3,27 @@ import { CHAPTERS } from '../data/chapters';
 import { Bot } from '../core/bot';
 import { calendar } from '../core/calendar';
 import { TICKS_PER_DAY } from '../core/constants';
-import { deleteSlot, loadFromSlot, saveToSlot, type Slot } from '../core/save';
+import { loadFromSlot, saveToSlot, type Slot } from '../core/save';
 import { newGame, step } from '../core/sim';
 import type { Difficulty, MapId } from '../core/state';
 import type { World } from '../core/world';
 import { Renderer } from '../render/renderer';
 import { clear } from '../ui/dom';
 import { Hud } from '../ui/hud';
-import { renderEnd, renderLoad, renderNewGame, renderTitle, showScreen, type ScreenActions } from '../ui/screens';
+import { renderEnd, showScreen } from '../ui/screens';
 import { Input } from './input';
 import { FixedStep, FrameBudget, MAX_FRAME_DT, effectiveDpr, initialQuality } from './clock';
 import { Controls, modeHint } from './controls';
 import { Milestones } from './milestones';
 import { ModalStack } from './modal-stack';
+import { screenActions, showTitleMenu, type MenuHost } from './menus';
 import { Guide } from './guide';
 import { DemoVillage, driftCamera, flash, isDemoWorld } from './title';
 import { SafeStore, loadOptions, loadSeenTips, saveOptions } from './storage';
 import type { Host, ModalId, Mode, Options, Selection, SfxName } from './types';
 
 /** Chef d'orchestre : boucle de jeu, écrans, interface, sauvegardes. */
-export class App implements Host {
+export class App implements Host, MenuHost {
   world: World;
   speed = 1;
   mode: Mode = { k: 'none' };
@@ -72,6 +73,8 @@ export class App implements Host {
       dragMove: (x, y) => c.onDragMove(x, y),
       dragEnd: () => c.onDragEnd(),
       key: (e) => c.onKey(e),
+      canPan: () => !this.modalOpen(),
+      panned: () => c.aimWithKeys(),
     });
     const unlock = (): void => this.audio.unlock();
     window.addEventListener('pointerdown', unlock, { passive: true });
@@ -87,19 +90,14 @@ export class App implements Host {
 
   // ---------- Écrans ----------
 
-  private actions(): ScreenActions {
-    return {
-      start: (o) => this.startGame(o),
-      load: (s) => this.loadSlot(s),
-      remove: (s) => deleteSlot(this.store, s),
-      freePlay: () => {
-        showScreen('game');
-        this.screen = 'game';
-        this.setSpeed(1);
-      },
-      toTitle: () => this.toTitle(),
-      click: () => this.sfx('click'),
-    };
+  freePlay(): void {
+    showScreen('game');
+    this.screen = 'game';
+    this.setSpeed(1);
+  }
+
+  enterMenu(): void {
+    this.screen = 'other';
   }
 
   toTitle(): void {
@@ -112,30 +110,11 @@ export class App implements Host {
       this.world = this.demo.world;
       this.renderer.reset();
     }
-    const cam = this.renderer.cam;
     const camp = this.world.s.buildings[0]!;
-    cam.x = camp.x + 1;
-    cam.y = camp.y + 1;
-    cam.zoom = 1.6;
+    this.renderer.cam.zoom = 1.6;
+    this.renderer.cam.centerOn(camp.x + 1, camp.y + 1);
     this.speed = 2;
-    showScreen('title');
-    const a = this.actions();
-    renderTitle(this.store, {
-      ...a,
-      cont: () => this.loadSlot('auto'),
-      newGame: () => {
-        this.sfx('open');
-        showScreen('newgame');
-        this.screen = 'other';
-        renderNewGame(a);
-      },
-      openLoad: () => {
-        this.sfx('open');
-        showScreen('load');
-        this.screen = 'other';
-        renderLoad(this.store, a);
-      },
-    });
+    showTitleMenu(this);
   }
 
   quitToTitle(): void {
@@ -211,6 +190,10 @@ export class App implements Host {
     this.guide.refreshPanel();
   }
 
+  aimWithKeys(): void {
+    this.controls.aimWithKeys();
+  }
+
   inGame(): boolean {
     return this.screen === 'game';
   }
@@ -224,10 +207,7 @@ export class App implements Host {
   }
 
   focus(x: number, y: number): void {
-    const cam = this.renderer.cam;
-    cam.x = x + 0.5;
-    cam.y = y + 0.5;
-    cam.clamp();
+    this.renderer.cam.centerOn(x + 0.5, y + 0.5);
   }
 
   openModal(id: ModalId): void {
@@ -368,7 +348,7 @@ export class App implements Host {
     this.closeModal();
     this.speed = 0;
     this.screen = 'other';
-    renderEnd(this.world, won, this.actions());
+    renderEnd(this.world, won, screenActions(this));
     showScreen('end');
   }
 

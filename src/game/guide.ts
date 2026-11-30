@@ -1,3 +1,4 @@
+import { pressingIn, rebuildKeepingFocus } from '../ui/a11y';
 import { clear, h } from '../ui/dom';
 import type { Hud } from '../ui/hud';
 import { buildingPanel, colonistPanel } from '../ui/panels';
@@ -68,11 +69,15 @@ export class Guide {
       clear(p);
       return;
     }
+    // Un bouton tenu enfoncé (« + », « Prioritaire »…) ne doit pas disparaître avant d'être relâché.
+    if (p.classList.contains('open') && pressingIn(p)) return;
     const scroll = p.scrollTop;
-    clear(p);
-    p.append(h('button', { class: 'close', 'aria-label': 'Fermer', testid: 'panel-close', onclick: () => host.select(null) }, '✕'));
-    const body = s.k === 'building' ? buildingPanel(host, w.building(s.id)!) : colonistPanel(host, w.colonist(s.id)!);
-    p.append(...body);
+    rebuildKeepingFocus(p, () => {
+      clear(p);
+      p.append(h('button', { class: 'close', 'aria-label': 'Fermer la fiche', testid: 'panel-close', onclick: () => host.select(null) }, '✕'));
+      const body = s.k === 'building' ? buildingPanel(host, w.building(s.id)!) : colonistPanel(host, w.colonist(s.id)!);
+      p.append(...body);
+    });
     p.classList.add('open');
     p.scrollTop = scroll;
   }
