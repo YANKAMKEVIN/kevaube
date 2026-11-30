@@ -30,9 +30,10 @@ Les commandes :
 |---|---|---|
 | Se déplacer | glisser, ou flèches / ZQSD | glisser |
 | Zoomer | molette | pincer |
-| Bâtir | B, choisir, puis cliquer sur la carte | « Bâtir », choisir, toucher pour viser, puis toucher l'aperçu |
+| Bâtir | B, choisir, puis cliquer sur la carte ; sans souris : B, Tab jusqu'au bâtiment, Entrée, flèches pour viser, Entrée pour bâtir | « Bâtir », choisir, toucher pour viser, puis toucher l'aperçu |
 | Vitesse | Espace (pause), 1 à 4 | boutons en haut à droite |
 | Annuler / Menu | Échap | ☰ |
+| Boutons et fenêtres | Tab / Maj+Tab, Entrée | toucher |
 
 ## Qualité et technique
 
@@ -73,8 +74,12 @@ Les commandes :
   4. Il vérifie qu'un onglet caché arrête la boucle, puis qu'elle reprend.
   5. Il termine par un parcours tactile sur un écran de téléphone 3× (densité de pixels plafonnée).
 
-  Les captures vont dans `e2e/out/`. Variables utiles : `E2E_PORT` (port du serveur, 4321 par défaut), `E2E_SEED`, `E2E_MAX_DAYS`, `E2E_EXPECT_DAY` (jour de victoire attendu), `CHROMIUM_PATH`.
-- **CI bloquante** (`.github/workflows/ci.yml`). Elle enchaîne types, lint, tests, build et parcours navigateur. En parallèle, un balayage de graines (`scripts/seeds.ts`) vérifie que le bot gagne sur 19 parties : Val, Lac et Plateaux en Rude, Val, Lac et Plateaux en Implacable, Val en Douce. Le bot gère sa forêt comme un joueur attentif : une cabane de bûcheron qui n'a plus d'arbre mûr est remplacée par une autre au cœur d'un bois, ses bûcherons y passent, et le forestier se pose au pied des cabanes pour que la forêt repousse. Le déploiement sur GitHub Pages n'a lieu que si tout est vert.
+  Les captures vont dans `e2e/out/`. Variables utiles : `E2E_PORT` (port du serveur ; par défaut un port libre tiré entre 5200 et 5999, jamais un serveur déjà lancé, et la page servie est vérifiée), `E2E_SEED`, `E2E_MAX_DAYS`, `E2E_EXPECT_DAY` (jour de victoire attendu), `CHROMIUM_PATH`.
+- **Accessibilité** (`npm run e2e:acces`, 139 vérifications dans Chromium).
+  - **Clavier.** Chaque fenêtre est une fenêtre de dialogue : le focus y entre, Tab et Maj+Tab y restent, Échap la ferme et rend le focus au bouton qui l’avait ouverte. Un contour doré montre toujours le focus. On bâtit sans souris (voir les commandes). Le chapitre se replie avec Entrée. Les flèches ne déplacent plus la carte derrière une fenêtre, et une flèche tenue pendant un Alt+Tab ne fait plus défiler la carte sans fin.
+  - **Fenêtres vivantes.** La fiche d’un bâtiment et les fenêtres Habitants, Savoir, Caravane et Chronique se redessinent 4 fois par seconde. Elles gardent maintenant le focus clavier, et attendent qu’un bouton enfoncé soit relâché avant de se redessiner.
+  - **Au doigt.** Sur sept tailles, du 320 px au téléphone couché et à la tablette, chaque bouton fait au moins 44 px, tient dans l’écran et n’est recouvert par rien. Sur téléphone couché, le chapitre est replié et la fiche ne cache plus les vitesses. Les tailles des boutons ne changent pas à la souris.
+- **CI bloquante** (`.github/workflows/ci.yml`). Elle enchaîne types, lint, tests, build, parcours navigateur et accessibilité. En parallèle, un balayage de graines (`scripts/seeds.ts`) vérifie que le bot gagne sur 19 parties : Val, Lac et Plateaux en Rude, Val, Lac et Plateaux en Implacable, Val en Douce. Le bot gère sa forêt comme un joueur attentif : une cabane de bûcheron qui n'a plus d'arbre mûr est remplacée par une autre au cœur d'un bois, ses bûcherons y passent, et le forestier se pose au pied des cabanes pour que la forêt repousse. Le déploiement sur GitHub Pages n'a lieu que si tout est vert.
 
 ```bash
 npm run ci          # tout ce que fait la CI, en local
@@ -94,6 +99,13 @@ APK installable (Capacitor), plein écran, icône et écran de démarrage tirés
 - Tout est embarqué, polices comprises : l’appli marche hors ligne.
 
 La CI (`.github/workflows/android.yml`) construit l’APK, le fait jouer au doigt sur un émulateur Android (`e2e/android.mjs` : fondation, construction d’une cabane au doigt, fiche, bouton retour, arrière-plan, paysage) puis le publie dans les Releases à chaque fusion. Signature : secrets `ANDROID_KEYSTORE_BASE64` et `ANDROID_KEYSTORE_PASSWORD`, créés par `bash mobile/creer-cle.sh`.
+
+## À décider par Kevin
+
+- **Chemins, rasage et sélection au clavier.** Aujourd’hui on bâtit au clavier (l’aperçu suit le centre de l’écran), mais tracer un chemin, raser ou ouvrir la fiche d’un bâtiment demande encore la souris ou le doigt. Il faudrait un curseur de case au clavier : à quoi doit-il ressembler, et quelles touches ?
+- **Manette.** Elle n’est pas prise en charge. Faut-il l’ajouter pour ce jeu de gestion ?
+- **Taille des boutons à la souris.** Au doigt, toutes les cibles font 44 px. À la souris, les boutons de vitesse (26 px de haut) et les fermetures (30 px) gardent leur taille d’origine. Faut-il les agrandir aussi ?
+- **Notifications sur petit téléphone.** Elles passent au-dessus de la fiche et du tiroir, en transparence (choix d’origine). Faut-il les déplacer ou les masquer pendant qu’une fiche est ouverte ?
 
 ## Arborescence
 
