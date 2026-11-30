@@ -74,7 +74,7 @@ Les commandes :
   5. Il termine par un parcours tactile sur un écran de téléphone 3× (densité de pixels plafonnée).
 
   Les captures vont dans `e2e/out/`. Variables utiles : `E2E_PORT` (port du serveur, 4321 par défaut), `E2E_SEED`, `E2E_MAX_DAYS`, `E2E_EXPECT_DAY` (jour de victoire attendu), `CHROMIUM_PATH`.
-- **CI bloquante** (`.github/workflows/ci.yml`). Elle enchaîne types, lint, tests, build et parcours navigateur. En parallèle, un balayage de graines (`scripts/seeds.ts`) vérifie que le bot gagne sur 16 parties : Val, Lac et Plateaux en Rude, Lac et Val en Implacable, Val en Douce. Le déploiement sur GitHub Pages n'a lieu que si tout est vert.
+- **CI bloquante** (`.github/workflows/ci.yml`). Elle enchaîne types, lint, tests, build et parcours navigateur. En parallèle, un balayage de graines (`scripts/seeds.ts`) vérifie que le bot gagne sur 19 parties : Val, Lac et Plateaux en Rude, Val, Lac et Plateaux en Implacable, Val en Douce. Le bot gère sa forêt comme un joueur attentif : une cabane de bûcheron qui n'a plus d'arbre mûr est remplacée par une autre au cœur d'un bois, ses bûcherons y passent, et le forestier se pose au pied des cabanes pour que la forêt repousse. Le déploiement sur GitHub Pages n'a lieu que si tout est vert.
 
 ```bash
 npm run ci          # tout ce que fait la CI, en local
