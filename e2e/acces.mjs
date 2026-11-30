@@ -45,6 +45,36 @@ const centre = (page, testid) =>
     return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
   }, testid);
 
+/**
+ * Amène un bâtiment bâti au milieu de l'écran et renvoie un point de sa surface où le doigt ne
+ * touche que la carte (rien de l'interface à moins de 24 px) et où le jeu voit bien ce bâtiment.
+ */
+const clearSpotOn = (page, type) =>
+  page.evaluate((type) => {
+    const k = window.__kevaube;
+    const b = k.world.s.buildings.find((x) => x.type === type && x.built);
+    const cam = k.app.renderer.cam;
+    const free = (x, y) => {
+      for (const dx of [-24, 0, 24]) for (const dy of [-24, 0, 24]) if (document.elementFromPoint(x + dx, y + dy)?.tagName !== 'CANVAS') return false;
+      return true;
+    };
+    // Plusieurs cadrages (centre, puis décalé) et plusieurs points du bâtiment.
+    for (const [fx, fy] of [[0.5, 0.5], [0.65, 0.55], [0.35, 0.55], [0.5, 0.7], [0.65, 0.4]]) {
+      cam.x = b.x + 1 - (innerWidth * (fx - 0.5)) / cam.scale;
+      cam.y = b.y + 1 - (innerHeight * (fy - 0.5)) / cam.scale;
+      for (const [ox, oy] of [[1, 1], [0.5, 0.5], [1.5, 1.5], [0.5, 1.5], [1.5, 0.5]]) {
+        const q = cam.toScreen(b.x + ox, b.y + oy);
+        if (q.x < 30 || q.y < 30 || q.x > innerWidth - 30 || q.y > innerHeight - 30) continue;
+        if (!free(q.x, q.y)) continue;
+        if (k.app.renderer.pick(k.world, q.x, q.y).building?.id !== b.id) continue;
+        return { ok: true, x: q.x, y: q.y, why: 'trouvé' };
+      }
+    }
+    const q = cam.toScreen(b.x + 1, b.y + 1);
+    const at = document.elementFromPoint(q.x, q.y);
+    return { ok: false, x: q.x, y: q.y, why: `rien de dégagé ; au centre : ${at?.className || at?.tagName}` };
+  }, type);
+
 /** Ouvre la fiche d'un atelier bâti (cabane de bûcheron) en cliquant dessus. */
 async function openWorkshop(page) {
   await page.evaluate(() => {
@@ -272,18 +302,14 @@ try {
     ok(bad.length === 0, `${label}, tiroir :\n  ${bad.join('\n  ')}`);
     await p.tap('[data-testid=tool-build]');
     // Fiche d'un atelier : ne cache ni les vitesses ni le menu.
-    // L'atelier est amené à droite du centre, loin du chapitre replié : un toucher juste à côté d'un
-    // bouton est attribué au bouton par le navigateur (« touch adjustment »), comme sur un vrai téléphone.
-    const pt = await p.evaluate(() => {
-      const b = window.__kevaube.world.s.buildings.find((x) => x.type === 'woodcutter' && x.built);
-      const cam = window.__kevaube.app.renderer.cam;
-      cam.x = b.x + 1 - (innerWidth * 0.15) / cam.scale;
-      cam.y = b.y + 1 - (innerHeight * 0.08) / cam.scale;
-      return cam.toScreen(b.x + 1, b.y + 1);
-    });
-    await p.waitForTimeout(100);
+    // On touche l'atelier à un endroit dégagé : la carte (et rien d'autre) sur 24 px autour du doigt.
+    // Sinon le navigateur attribue le toucher au bouton voisin (« touch adjustment »), comme un vrai téléphone.
+    const pt = await clearSpotOn(p, 'woodcutter');
+    ok(pt.ok, `${label} : un endroit dégagé sur l'atelier (${pt.why})`);
     await p.touchscreen.tap(pt.x, pt.y);
-    await p.waitForSelector('[data-testid=panel].open');
+    const opened = await p.waitForSelector('[data-testid=panel].open', { timeout: 5000 }).then(() => true, () => false);
+    if (!opened) console.log('   diagnostic :', await p.evaluate((q) => ({ selection: window.__kevaube.app.selection, mode: window.__kevaube.app.mode.k, at: document.elementFromPoint(q.x, q.y)?.className, q }), pt));
+    ok(opened, `${label} : toucher l'atelier ouvre sa fiche`);
     bad = await audit(p, '#hud');
     ok(bad.length === 0, `${label}, fiche ouverte :\n  ${bad.join('\n  ')}`);
     // La fiche se redessine 4 fois par seconde : on la ferme comme un doigt, à l'endroit du bouton.
