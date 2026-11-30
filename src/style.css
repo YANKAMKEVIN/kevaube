@@ -98,6 +98,8 @@ input.text { border: 1px solid rgba(90, 60, 30, 0.4); background: rgba(255, 255,
 /* ---------- HUD ---------- */
 #hud { display: none; position: fixed; inset: 0; pointer-events: none; }
 #hud > * { pointer-events: auto; }
+/* Bandeau de chapitre et notifications ne prennent jamais les touchers destinés à la carte (même invisibles). */
+#hud > .banner, #hud > .toasts { pointer-events: none; }
 .topbar {
   position: absolute; top: calc(8px + var(--safe-top)); left: 8px; right: 8px;
   display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
@@ -261,4 +263,43 @@ input.text { border: 1px solid rgba(90, 60, 30, 0.4); background: rgba(255, 255,
   .modal .menu { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .modal .menu .btn { padding: 9px 14px; font-size: 15px; }
   .modal .menu .btn.primary { grid-column: 1 / -1; }
+}
+
+/* ---------- Clavier : contour de focus visible partout ---------- */
+:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
+.parch :focus-visible { outline-color: var(--ember); }
+canvas#world:focus, canvas#world:focus-visible { outline: none; }
+.chapter { cursor: pointer; }
+
+/* Boutons de fermeture des fiches et des fenêtres. */
+.modal .sheet > .close { position: absolute; right: 12px; top: 12px; border: 0; background: rgba(90, 60, 30, 0.15); width: 34px; height: 34px; border-radius: 50%; color: var(--ink); font-weight: 900; }
+
+/* ---------- Au doigt : toute cible fait au moins 44 px ---------- */
+@media (pointer: coarse) {
+  .speed { padding: 0; gap: 0; }
+  .speed button { min-width: 44px; min-height: 44px; padding: 0 8px; }
+  .topbar > [data-testid='menu'] { min-width: 44px; min-height: 44px; justify-content: center; }
+  .tabs button { min-height: 44px; }
+  .panel .close, .modal .sheet > .close { width: 44px; height: 44px; }
+  .panel .close { right: 6px; top: 6px; }
+  .modal .sheet > .close { right: 8px; top: 8px; }
+  .stepper button { width: 44px; height: 44px; }
+  .seg button { min-height: 44px; }
+  .btn { min-height: 44px; }
+  input.text { min-height: 44px; }
+  .list .item { min-height: 44px; }
+  .modal label.row { min-height: 44px; }
+  .modal input[type='checkbox'] { width: 24px; height: 24px; }
+  .modal input[type='range'] { height: 44px; }
+  .dock button { min-width: 44px; min-height: 44px; }
+}
+/* Très petits téléphones : les sept outils du dock tiennent à 44 px chacun. */
+@media (pointer: coarse) and (max-width: 360px) {
+  .dock { left: 2px; right: 2px; padding: 2px; gap: 0; }
+  .dock button { padding: 6px 0; font-size: 9px; letter-spacing: -0.02em; }
+}
+
+/* Téléphone couché : le chapitre replié ne couvre pas le village (un toucher le déplie). */
+@media (max-height: 500px) {
+  .chapter { max-height: calc(100vh - 150px); overflow: auto; }
 }
