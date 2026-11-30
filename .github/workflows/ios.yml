@@ -1,0 +1,43 @@
+name: iOS
+
+# Construit l'appli iOS de KEVAUBE (Capacitor) et la lance sur un simulateur iPhone.
+# Sans compte Apple Developer, l'appli n'est pas signée : elle ne s'installe pas encore sur un
+# vrai iPhone (TestFlight, App Store). Voir « Appli iOS » dans le README.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  simulateur:
+    name: Appli iOS (simulateur iPhone)
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - name: Fichiers du jeu -> projet iOS
+        run: npm run mobile:ios
+      - name: Compilation (simulateur, sans signature)
+        run: xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath ios/build CODE_SIGNING_ALLOWED=NO build -quiet
+      - name: Démarrage sur un simulateur iPhone
+        run: node e2e/ios.mjs ios/build/Build/Products/Debug-iphonesimulator/App.app
+      - name: Captures et journal
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: captures-ios
+          path: e2e/out/
+          retention-days: 7

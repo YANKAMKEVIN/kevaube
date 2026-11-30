@@ -10,6 +10,15 @@
     "captureInput": false
   },
   "plugins": {
-    "SystemBars": { "insetsHandling": "disable", "hidden": true }
+    "SystemBars": {
+      "insetsHandling": "disable",
+      "hidden": true
+    }
+  },
+  "ios": {
+    "backgroundColor": "#120e0a",
+    "contentInset": "never",
+    "scrollEnabled": false,
+    "limitsNavigationsToAppBoundDomains": false
   }
 }
