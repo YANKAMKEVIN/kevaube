@@ -1,25 +1,13 @@
-import { BUILDINGS, type BuildingGroup, type BuildingType } from '../data/buildings';
 import { CHAPTERS } from '../data/chapters';
 import { RESOURCES, RES_IDS, FOOD_IDS, type ResId } from '../data/resources';
 import { SEASON_NAMES, calendar, formatDate, formatHour } from '../core/calendar';
 import { chapterStatus } from '../core/objectives';
-import { isUnlocked } from '../core/placement';
 import { averageMood, housingCapacity } from '../core/population';
-import { TECHS } from '../data/techs';
 import type { Host, ModalId } from '../game/types';
 import { $, clear, h, setText } from './dom';
+import { BuildDrawer } from './drawer';
 import { ICONS } from './icons';
 import { illustration } from './illustrations';
-import { thumb } from './thumbs';
-
-const GROUPS: { id: BuildingGroup; label: string }[] = [
-  { id: 'habitat', label: 'Habitat' },
-  { id: 'vivres', label: 'Vivres' },
-  { id: 'ressources', label: 'Matériaux' },
-  { id: 'artisanat', label: 'Artisanat' },
-  { id: 'vie', label: 'Vie du village' },
-  { id: 'merveille', label: 'Merveille' },
-];
 
 const ALWAYS: ResId[] = ['wood', 'stone', 'firewood', 'tools', 'clothes', 'herbs'];
 
@@ -43,9 +31,8 @@ export class Hud {
   private chapterKey = '';
   private dock!: HTMLElement;
   private dockBtns: Record<string, HTMLButtonElement> = {};
-  private drawer!: HTMLElement;
-  private tab: BuildingGroup = 'habitat';
-  private drawerKey = '';
+  private builder: BuildDrawer;
+  private drawer: HTMLElement;
   private toasts!: HTMLElement;
   private bannerEl!: HTMLElement;
   private bannerTimer = 0;
@@ -65,7 +52,8 @@ export class Hud {
     // Sur téléphone, le chapitre se replie pour laisser voir le village (un toucher le déplie).
     if (window.innerWidth < 640) this.chapterEl.classList.add('min');
     this.buildDock();
-    this.drawer = h('div', { class: 'drawer parch', testid: 'drawer' });
+    this.builder = new BuildDrawer(host, (text, tone) => this.toast(text, tone));
+    this.drawer = this.builder.el;
     this.panel = h('div', { class: 'panel parch', testid: 'panel' });
     this.modal = h('div', { class: 'modal', testid: 'modal' });
     this.modal.addEventListener('pointerdown', (e) => {
@@ -126,7 +114,7 @@ export class Hud {
       const open = !this.drawer.classList.contains('open');
       this.drawer.classList.toggle('open', open);
       if (!open) host.setMode({ k: 'none' });
-      this.drawerKey = '';
+      this.builder.invalidate();
       this.update();
       return;
     }
@@ -171,7 +159,7 @@ export class Hud {
     this.updateRes();
     this.updateChapter();
     this.updateDock();
-    if (this.drawer.classList.contains('open')) this.updateDrawer();
+    if (this.drawer.classList.contains('open')) this.builder.update();
     this.pumpLog();
     this.layout();
   }
@@ -269,58 +257,6 @@ export class Hud {
     if (!idle && badge) badge.remove();
   }
 
-  private updateDrawer(): void {
-    const host = this.host;
-    const w = host.world;
-    const sel = host.mode.k === 'build' ? host.mode.type : '';
-    const afford = (t: BuildingType): boolean => w.has(BUILDINGS[t].cost);
-    const types = (Object.keys(BUILDINGS) as BuildingType[]).filter((t) => BUILDINGS[t].group === this.tab && t !== 'camp');
-    const key = `${this.tab}|${sel}|${types.map((t) => `${isUnlocked(w, t) ? 1 : 0}${afford(t) ? 1 : 0}`).join('')}`;
-    if (key === this.drawerKey) return;
-    this.drawerKey = key;
-    clear(this.drawer);
-    const tabs = h('div', { class: 'tabs' });
-    for (const g of GROUPS) {
-      tabs.append(
-        h('button', { class: g.id === this.tab ? 'on' : '', testid: `tab-${g.id}`, onclick: () => {
-          this.tab = g.id;
-          this.drawerKey = '';
-          this.updateDrawer();
-        } }, g.label),
-      );
-    }
-    const grid = h('div', { class: 'grid' });
-    for (const t of types) {
-      const d = BUILDINGS[t];
-      const unlocked = isUnlocked(w, t);
-      const cost = Object.entries(d.cost).map(([r, n]) => `${RESOURCES[r as ResId].glyph}${n}`).join(' ');
-      const lock = d.tech && !unlocked ? `🔒 ${TECHS[d.tech].label}` : '';
-      const card = h(
-        'button',
-        {
-          class: `bcard${unlocked ? '' : ' locked'}${afford(t) ? '' : ' cant'}${sel === t ? ' sel' : ''}`,
-          testid: `bcard-${t}`,
-          title: d.desc,
-          onclick: () => {
-            if (!unlocked) {
-              host.sfx('deny');
-              this.toast(`${d.label} : il faut d'abord découvrir « ${TECHS[d.tech!].label} ».`, 'bad');
-              return;
-            }
-            host.sfx('click');
-            this.drawer.classList.remove('open');
-            host.setMode(sel === t ? { k: 'none' } : { k: 'build', type: t });
-            this.drawerKey = '';
-          },
-        },
-        h('img', { src: thumb(t, 104), alt: '' }),
-        h('div', {}, h('b', {}, d.label), h('small', { class: 'cost' }, lock || cost || 'Gratuit'), h('small', {}, shortDesc(t))),
-      );
-      grid.append(card);
-    }
-    this.drawer.append(tabs, grid);
-  }
-
   /** Transforme les nouvelles entrées du journal en notifications. */
   private pumpLog(): void {
     const log = this.host.world.s.log;
@@ -340,7 +276,7 @@ export class Hud {
   resetLogCursor(): void {
     this.lastLogTick = this.host.world.s.log.at(-1)?.t ?? -1;
     this.chapterKey = '';
-    this.drawerKey = '';
+    this.builder.invalidate();
   }
 
   toast(text: string, tone: 'info' | 'good' | 'bad' | 'story' = 'info'): void {
@@ -369,16 +305,4 @@ export class Hud {
     if (action) this.hintEl.append(h('button', { class: 'btn small', onclick: action.run }, action.label));
     this.hintEl.classList.add('show');
   }
-}
-
-function shortDesc(t: BuildingType): string {
-  const d = BUILDINGS[t];
-  if (d.housing) return `Loge ${d.housing}`;
-  if (d.recipe) {
-    const io = (m: Partial<Record<ResId, number>>): string => Object.entries(m).map(([r, n]) => `${n}${RESOURCES[r as ResId].glyph}`).join('+');
-    return `${io(d.recipe.input)} → ${io(d.recipe.output)}`;
-  }
-  if (d.storage) return `Stocke ${d.storage.food || d.storage.goods}`;
-  if (d.maxWorkers) return `${d.maxWorkers} postes`;
-  return d.group === 'merveille' ? 'Trois étapes' : '';
 }

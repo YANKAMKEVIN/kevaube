@@ -41,7 +41,7 @@ jobs:
         env:
           # Graine 42 + horloge simulée : la victoire tombe toujours ce jour-là.
           # À mettre à jour si le gameplay ou le bot changent volontairement.
-          E2E_EXPECT_DAY: 600
+          E2E_EXPECT_DAY: 366
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -69,8 +69,11 @@ jobs:
           - label: Lac, Implacable
             args: lac implacable 1400 1 2
           - label: Val, Implacable et Douce
-            args: val implacable 1400 2
+            args: val implacable 1400 1 2
             more: val douce 1400 1
+          # Plateaux Implacable 1 et Val Implacable 1 étaient perdues (forêt épuisée) avant la passe 3.
+          - label: Plateaux, Implacable
+            args: plateaux implacable 1400 1 2
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
