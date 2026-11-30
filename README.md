@@ -82,6 +82,19 @@ npx tsx scripts/sim.ts 42 900 val rude   # partie complète sans écran (équili
 npx tsx scripts/seeds.ts lac rude 1400 1 2 3   # le bot gagne-t-il sur ces graines ? (échec = code 1)
 ```
 
+## Appli Android
+
+APK installable (Capacitor), plein écran, icône et écran de démarrage tirés du village de l’écran titre. L’APK se télécharge depuis le téléphone : <https://github.com/yankamkevin/kevaube/releases/latest/download/kevaube.apk> (l’ouvrir, puis autoriser l’installation).
+
+- Bouton retour, dans le même ordre que la touche Échap :
+  - il referme d’abord la fenêtre ouverte, puis le tiroir de construction, repose l’outil en main, désélectionne ;
+  - en partie, sinon, il ouvre la pause ;
+  - sur la fondation ou le chargement, il revient au titre ; au titre, il replie l’aide puis quitte l’appli.
+- Quand l’appli passe derrière, la partie est sauvegardée, le son se coupe et la pause attend au retour.
+- Tout est embarqué, polices comprises : l’appli marche hors ligne.
+
+La CI (`.github/workflows/android.yml`) construit l’APK, le fait jouer au doigt sur un émulateur Android (`e2e/android.mjs` : fondation, construction d’une cabane au doigt, fiche, bouton retour, arrière-plan, paysage) puis le publie dans les Releases à chaque fusion. Signature : secrets `ANDROID_KEYSTORE_BASE64` et `ANDROID_KEYSTORE_PASSWORD`, créés par `bash mobile/creer-cle.sh`.
+
 ## Arborescence
 
 ```

@@ -1,0 +1,15 @@
+{
+  "appId": "dev.kevin.kevaube",
+  "appName": "KEVAUBE",
+  "webDir": "dist",
+  "backgroundColor": "#120e0a",
+  "loggingBehavior": "debug",
+  "android": {
+    "backgroundColor": "#120e0a",
+    "allowMixedContent": false,
+    "captureInput": false
+  },
+  "plugins": {
+    "SystemBars": { "insetsHandling": "disable", "hidden": true }
+  }
+}

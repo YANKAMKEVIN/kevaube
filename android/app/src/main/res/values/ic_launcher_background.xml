@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Nuit violette du jeu (theme-color de index.html) -->
+    <color name="ic_launcher_background">#120E0A</color>
+    <color name="kev_fond">#120E0A</color>
+</resources>
