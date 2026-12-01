@@ -1,11 +1,9 @@
 import { generateMap, MAPS } from '../core/mapgen';
 import { SLOTS, slotInfo, type Slot, type SlotStore } from '../core/save';
 import { TERRAIN, type Difficulty, type MapId } from '../core/state';
-import type { World } from '../core/world';
 import { VILLAGE_NAMES } from '../data/names';
 import { $, clear, h } from './dom';
 import { HELP, slotLabel } from './modals';
-import { illustration } from './illustrations';
 
 export interface ScreenActions {
   start(opts: { mapId: MapId; difficulty: Difficulty; villageName: string; seed: number }): void;
@@ -28,26 +26,47 @@ export function showScreen(id: ScreenId): void {
   document.body.dataset.screen = id;
 }
 
-/** Écran titre : le monde de démonstration tourne derrière. */
+/**
+ * Écran titre : le monde de démonstration tourne derrière. Un seul gros bouton sous le pouce
+ * (fonder, ou continuer la partie gardée) ; le reste tient en une rangée de boutons discrets.
+ */
 export function renderTitle(store: SlotStore, act: ScreenActions & { cont(): void; newGame(): void; openLoad(): void }): void {
   const el = $('#title');
   clear(el);
   const auto = slotInfo(store, 'auto');
   const any = SLOTS.some((s) => slotInfo(store, s));
-  const help = h('div', { class: 'sheet parch', style: 'display:none;max-width:640px;margin-top:8px', testid: 'title-help' });
-  for (const [t, p] of HELP) help.append(h('h3', { style: 'margin-top:8px' }, t), h('p', { style: 'margin:2px 0' }, p));
+  // L'aide s'ouvre par-dessus le titre ; le bouton retour d'Android la referme (voir main.ts).
+  const help = h('div', { class: 'sheet parch title-help', style: 'display:none', testid: 'title-help', role: 'dialog', 'aria-label': 'Comment jouer' });
+  const toggleHelp = (): void => {
+    act.click();
+    const open = help.style.display === 'none';
+    help.style.display = open ? 'block' : 'none';
+    // Le focus suit : dans l'aide à l'ouverture, de retour sur son bouton à la fermeture.
+    (open ? closeHelp : howTo).focus({ preventScroll: true });
+  };
+  const closeHelp = h('button', { class: 'btn', testid: 'title-help-close', onclick: toggleHelp }, 'Fermer');
+  const howTo = h('button', { class: 'btn quiet', testid: 'how-to', onclick: toggleHelp }, 'Comment jouer');
+  for (const [t, p] of HELP) help.append(h('h3', {}, t), h('p', {}, p));
+  help.append(h('div', { class: 'actions' }, closeHelp));
+  const hero = auto
+    ? h('button', { class: 'btn primary hero', testid: 'continue', onclick: () => act.cont() }, 'Continuer', h('small', {}, `${auto.village} · jour ${auto.day}`))
+    : h('button', { class: 'btn primary hero', testid: 'new-game', onclick: () => act.newGame() }, 'Fonder un village');
   el.append(
     h('div', { class: 'logo' }, h('h1', {}, 'Kev', h('span', {}, 'aube')), h('p', {}, 'Chroniques d’un village au bout du monde')),
     h(
       'div',
-      { class: 'menu' },
-      auto ? h('button', { class: 'btn primary', testid: 'continue', onclick: () => act.cont() }, `Continuer — ${auto.village}`) : null,
-      h('button', { class: auto ? 'btn' : 'btn primary', testid: 'new-game', onclick: () => act.newGame() }, 'Nouvelle partie'),
-      any ? h('button', { class: 'btn', testid: 'load-game', onclick: () => act.openLoad() }, 'Charger') : null,
-      h('button', { class: 'btn ghost', onclick: () => { act.click(); help.style.display = help.style.display === 'none' ? 'block' : 'none'; } }, 'Comment jouer'),
+      { class: 'title-cta' },
+      hero,
+      h(
+        'div',
+        { class: 'title-more' },
+        auto ? h('button', { class: 'btn quiet', testid: 'new-game', onclick: () => act.newGame() }, 'Nouvelle partie') : null,
+        any ? h('button', { class: 'btn quiet', testid: 'load-game', onclick: () => act.openLoad() }, 'Charger') : null,
+        howTo,
+      ),
     ),
-    help,
     h('div', { class: 'credits' }, 'Un jeu de gestion de colonie · tout est dessiné par le code · sauvegarde locale sur cet appareil'),
+    help,
   );
 }
 
@@ -97,6 +116,7 @@ function mapPreview(mapId: MapId, seed: number): HTMLCanvasElement {
   return c;
 }
 
+/** Fondation : tout tient à l'écran d'un téléphone, le bouton « Allumer le premier feu » sans défiler. */
 export function renderNewGame(act: ScreenActions): void {
   const el = $('#newgame');
   clear(el);
@@ -107,8 +127,10 @@ export function renderNewGame(act: ScreenActions): void {
   let seed = Number.isInteger(forced) && forced > 0 ? forced : (Math.random() * 2 ** 31) >>> 0;
   const name = h('input', { class: 'text', value: VILLAGE_NAMES[seed % VILLAGE_NAMES.length]!, maxlength: 24, testid: 'village-name', 'aria-label': 'Nom du village' });
   const cards = h('div', { class: 'cards' });
-  const diffSeg = h('div', { class: 'seg' });
-  const diffDesc = h('p', { class: 'muted', style: 'margin:6px 0 0' });
+  // Sur téléphone, les cartes sont réduites à leur aperçu : la description de la terre choisie est écrite dessous.
+  const mapDesc = h('p', { class: 'muted map-desc', testid: 'map-desc' });
+  const diffSeg = h('div', { class: 'seg', role: 'group', 'aria-label': 'Difficulté' });
+  const diffDesc = h('p', { class: 'muted diff-desc' });
   const drawCards = (): void => {
     clear(cards);
     for (const id of Object.keys(MAPS) as MapId[]) {
@@ -116,16 +138,17 @@ export function renderNewGame(act: ScreenActions): void {
       cards.append(
         h(
           'button',
-          { class: `card${id === mapId ? ' sel' : ''}`, testid: `map-${id}`, onclick: () => { act.click(); mapId = id; drawCards(); } },
+          { class: `card${id === mapId ? ' sel' : ''}`, testid: `map-${id}`, 'aria-pressed': String(id === mapId), onclick: () => { act.click(); mapId = id; drawCards(); } },
           mapPreview(id, seed),
-          h('div', { class: 'body' }, h('b', {}, p.label), h('p', {}, p.desc)),
+          h('div', { class: 'body' }, h('b', {}, id === mapId ? `✓ ${p.label}` : p.label), h('p', {}, p.desc)),
         ),
       );
     }
+    mapDesc.textContent = MAPS[mapId].desc;
   };
   const drawDiff = (): void => {
     clear(diffSeg);
-    for (const d of DIFFICULTIES) diffSeg.append(h('button', { class: d.id === diff ? 'on' : '', testid: `diff-${d.id}`, onclick: () => { act.click(); diff = d.id; drawDiff(); } }, d.label));
+    for (const d of DIFFICULTIES) diffSeg.append(h('button', { class: d.id === diff ? 'on' : '', testid: `diff-${d.id}`, 'aria-pressed': String(d.id === diff), onclick: () => { act.click(); diff = d.id; drawDiff(); } }, d.label));
     diffDesc.textContent = DIFFICULTIES.find((d) => d.id === diff)!.desc;
   };
   drawCards();
@@ -133,18 +156,19 @@ export function renderNewGame(act: ScreenActions): void {
   el.append(
     h(
       'div',
-      { class: 'sheet parch' },
+      { class: 'sheet parch found' },
       h('h2', {}, 'Fonder un village'),
-      h('p', { class: 'muted' }, 'Huit colons, une charrette et un feu. Choisissez la terre où tout commence.'),
+      h('p', { class: 'muted intro' }, 'Huit colons, une charrette et un feu. Choisissez la terre où tout commence.'),
       cards,
-      h('div', { class: 'row' }, h('b', {}, 'Difficulté'), diffSeg),
+      mapDesc,
+      h('div', { class: 'row' }, h('b', { class: 'lbl' }, 'Difficulté'), diffSeg),
       diffDesc,
-      h('div', { class: 'row', style: 'margin-top:12px' }, h('b', {}, 'Nom du village'), name, h('button', { class: 'btn small ghost', onclick: () => { act.click(); seed = (Math.random() * 2 ** 31) >>> 0; drawCards(); } }, '🎲 Autre terre')),
+      h('div', { class: 'row name-row' }, h('b', { class: 'lbl' }, 'Nom du village'), name, h('button', { class: 'btn small ghost', testid: 'reroll', onclick: () => { act.click(); seed = (Math.random() * 2 ** 31) >>> 0; drawCards(); } }, h('span', { 'aria-hidden': 'true' }, '🎲 '), 'Autre terre')),
       h(
         'div',
         { class: 'actions' },
-        h('button', { class: 'btn ghost', onclick: () => act.toTitle() }, 'Retour'),
-        h('button', { class: 'btn primary', testid: 'start', onclick: () => act.start({ mapId, difficulty: diff, villageName: name.value.trim() || 'Aube', seed }) }, 'Allumer le premier feu'),
+        h('button', { class: 'btn ghost', testid: 'found-back', onclick: () => act.toTitle() }, 'Retour'),
+        h('button', { class: 'btn primary hero', testid: 'start', onclick: () => act.start({ mapId, difficulty: diff, villageName: name.value.trim() || 'Aube', seed }) }, 'Allumer le premier feu'),
       ),
     ),
   );
@@ -167,39 +191,4 @@ export function renderLoad(store: SlotStore, act: ScreenActions): void {
     );
   }
   el.append(h('div', { class: 'sheet parch', style: 'max-width:640px' }, h('h2', {}, 'Reprendre une chronique'), list, h('div', { class: 'actions' }, h('button', { class: 'btn ghost', onclick: () => act.toTitle() }, 'Retour'))));
-}
-
-export function renderEnd(w: World, won: boolean, act: ScreenActions): void {
-  const el = $('#end');
-  clear(el);
-  const st = w.s.stats;
-  const c = w.cal();
-  el.append(
-    h(
-      'div',
-      { class: 'sheet parch', style: 'max-width:620px;text-align:center', testid: won ? 'victory' : 'defeat' },
-      (won ? illustration('victoire', 'illus wide') : null) ?? '',
-      h('div', { style: 'letter-spacing:.3em;text-transform:uppercase;font-size:12px;color:var(--ember);font-weight:800' }, won ? 'Le Grand Phare brille' : 'Le dernier feu s’éteint'),
-      h('h2', { style: 'font-size:40px' }, won ? `L'Aube de ${w.s.villageName}` : `${w.s.villageName} n'est plus`),
-      h(
-        'p',
-        { style: 'font-family:var(--font-title);font-size:19px;font-style:italic' },
-        won
-          ? `Après ${c.year - 1} ans et ${st.winters} hivers, la lumière du phare guide désormais les voyageurs jusqu'au Val. ${st.generations} générations ont porté ce rêve.`
-          : `Le Val retourne au silence après ${c.year - 1} ans. Peut-être d'autres viendront rallumer le feu.`,
-      ),
-      h(
-        'div',
-        { class: 'kv', style: 'max-width:320px;margin:10px auto;text-align:left' },
-        ...[
-          ['Population maximale', st.maxPop],
-          ['Naissances', st.births],
-          ['Hivers', st.winters],
-          ['Échanges', st.trades],
-          ['Loups repoussés', st.wolvesRepelled],
-        ].flatMap(([k, v]) => [h('span', {}, String(k)), h('span', {}, String(v))]),
-      ),
-      h('div', { class: 'actions', style: 'justify-content:center' }, won ? h('button', { class: 'btn primary', testid: 'free-play', onclick: () => act.freePlay() }, 'Continuer en mode libre') : null, h('button', { class: 'btn', testid: 'end-title', onclick: () => act.toTitle() }, 'Écran titre')),
-    ),
-  );
 }

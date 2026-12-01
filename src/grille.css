@@ -1,0 +1,113 @@
+/* Accueil, fondation, premier geste guidé et fin de partie (grille de qualité mobile). */
+
+/* ---------- Écran titre : un seul gros bouton sous le pouce ---------- */
+/* Deux voiles sombres (logo en haut, boutons en bas) : le texte reste lisible quel que soit le paysage, le village vit entre les deux. */
+#title {
+  background: linear-gradient(180deg, rgba(14, 9, 5, 0.86) 0%, rgba(14, 9, 5, 0.82) 30%, rgba(14, 9, 5, 0) 44%, rgba(14, 9, 5, 0) 54%, rgba(14, 9, 5, 0.84) 66%, rgba(14, 9, 5, 0.92) 100%);
+}
+#title .logo { position: absolute; left: 0; right: 0; top: 9%; margin: 0; padding: 0 12px; }
+.title-cta { position: absolute; left: 0; right: 0; top: 75.5%; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 0 16px; }
+.btn.hero { min-width: 260px; min-height: 60px; padding: 8px 28px; font-size: 20px; font-weight: 800; line-height: 1.15; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; text-shadow: 0 1px 0 rgba(255, 236, 190, 0.55); }
+.btn.hero small { font-size: 13px; font-weight: 700; max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Le centre du gros bouton tombe à 75,5 % de la hauteur. */
+.title-cta > .hero { margin-top: -30px; }
+.title-more { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.btn.quiet { min-height: 44px; padding: 8px 14px; font-size: 14px; font-weight: 700; background: rgba(30, 20, 12, 0.45); border-color: rgba(255, 220, 160, 0.22); box-shadow: none; }
+#title .credits { left: 0; right: 0; opacity: 1; color: #d9cbb0; }
+.title-help { position: absolute; left: 16px; right: 16px; top: 16px; margin: 0 auto; max-width: 640px; max-height: calc(100% - 32px); z-index: 2; box-shadow: 0 0 0 100vmax rgba(10, 6, 3, 0.62), var(--shadow); }
+.title-help h3 { margin-top: 8px; }
+.title-help p { margin: 2px 0; }
+/* « Fermer » reste sous le pouce pendant que l'aide défile. */
+.title-help .actions { position: sticky; bottom: -22px; margin: 6px -22px -22px; padding: 14px 22px 14px; background: linear-gradient(180deg, rgba(232, 214, 174, 0), var(--parch-2) 38%); }
+/* Petits téléphones : les boutons discrets peuvent tenir sur deux rangées, les crédits leur laissent la place. */
+@media (max-height: 700px) {
+  .title-cta { top: 73.5%; gap: 8px; }
+  .title-more { gap: 6px; }
+  #title .credits { display: none; }
+}
+@media (max-height: 500px) {
+  #title .logo { top: 5%; }
+  #title .logo h1 { font-size: 48px; }
+  #title .logo p { font-size: 16px; margin-top: 2px; }
+}
+
+/* ---------- Fondation : le bouton « Allumer le premier feu » est à l'écran sans défiler ---------- */
+.found .map-desc { display: none; margin: 0 0 10px; }
+.found .diff-desc { margin: 6px 0 0; }
+.found .name-row { margin-top: 12px; }
+.found .actions .hero { min-height: 52px; font-size: 18px; }
+.found .actions { align-items: center; }
+@media (max-width: 640px) {
+  #newgame, #load, #end { padding: 10px; }
+  .found { padding: 14px 16px 16px; }
+  .found h2 { font-size: 26px; margin-bottom: 2px; }
+  .found .intro { margin: 0 0 8px; }
+  .found .cards { grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 0 0 6px; }
+  .found .card canvas { height: 54px; }
+  .found .card .body { padding: 5px 6px 6px; }
+  .found .card b { font-size: 15px; line-height: 1.1; display: block; }
+  .found .card p { display: none; }
+  .found .map-desc { display: block; min-height: 36px; }
+  .found .lbl { display: none; }
+  .found .seg { display: flex; width: 100%; }
+  .found .seg button { flex: 1; padding: 7px 6px; }
+  .found .name-row { margin-top: 8px; flex-wrap: nowrap; }
+  .found .name-row input.text { flex: 1; min-width: 0; }
+  .found .actions { flex-direction: column-reverse; align-items: stretch; gap: 6px; margin-top: 10px; }
+  .found .actions .btn.ghost { background: none; border-color: transparent; box-shadow: none; color: var(--ink-soft); }
+}
+
+/* ---------- Premier geste : main fantôme, cible éclairée, reste assombri ---------- */
+/* Rien ici ne prend les touchers : on tape « à travers » la main et le voile. */
+#hud > .coach, #hud > .coach-veil { pointer-events: none; }
+.coach[hidden], .coach-veil[hidden] { display: none; }
+.coach { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+.coach-hand { position: absolute; left: -24px; top: -6px; width: 52px; height: 52px; overflow: visible; filter: drop-shadow(0 5px 8px rgba(0, 0, 0, 0.65)); animation: coach-tap 1.3s ease-in-out infinite; }
+.coach-hand path { fill: #fff3d6; stroke: #2b1d14; stroke-width: 2.5; stroke-linejoin: round; }
+@keyframes coach-tap { 0%, 100% { transform: translateY(8px); } 50% { transform: translateY(0) scale(0.94); } }
+.coach-veil { position: absolute; inset: 0; background: radial-gradient(circle at var(--x, 50%) var(--y, 50%), rgba(10, 6, 3, 0) 0, rgba(10, 6, 3, 0) 58px, rgba(10, 6, 3, 0.5) 150px); }
+/* Sur la carte, un anneau marque l'endroit exact à toucher. */
+.coach-veil[data-step='viser']::after, .coach-veil[data-step='poser']::after {
+  content: ''; position: absolute; left: var(--x); top: var(--y); width: 76px; height: 76px; margin: -38px 0 0 -38px; border-radius: 50%;
+  border: 3px solid #fff3d6; box-shadow: 0 0 0 2px rgba(43, 29, 20, 0.7), 0 0 22px rgba(240, 160, 64, 0.8); animation: coach-ring 1.3s ease-in-out infinite;
+}
+@keyframes coach-ring { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(0.86); opacity: 0.75; } }
+/* La cible garde sa lumière et gagne un halo ; ses voisines s'assombrissent (filter : une animation d'entrée n'écrase pas un filtre). */
+.coach-dim > :not(.coach-lit) { filter: brightness(0.5) saturate(0.6); }
+.coach-lit { box-shadow: 0 0 0 3px var(--amber), 0 0 18px rgba(240, 160, 64, 0.75); }
+.dock .coach-lit { background: rgba(240, 160, 64, 0.28); }
+
+/* ---------- Jamais la couleur seule : une pastille accompagne chaque alerte ---------- */
+.chip.warn::after, .res.low::after {
+  content: '!'; display: inline-grid; place-items: center; width: 15px; height: 15px; border-radius: 50%; background: #ffb49a; color: #2b1606; font-size: 11px; font-weight: 900; line-height: 1;
+}
+.res.full::after { content: 'max'; font-size: 9px; font-weight: 900; letter-spacing: 0.04em; text-transform: uppercase; }
+
+/* ---------- Fin de partie : les lignes arrivent en file ---------- */
+.verdict { max-width: 620px; text-align: center; }
+.verdict .kicker { letter-spacing: 0.24em; text-transform: uppercase; font-size: 12px; font-weight: 800; color: var(--ember-ink); }
+.verdict h2 { font-size: clamp(30px, 8vw, 40px); line-height: 1.05; margin: 4px 0 8px; }
+.verdict .exploit { font-family: var(--font-title); font-size: 19px; font-style: italic; margin: 0 0 10px; }
+.verdict .tally { display: grid; gap: 4px; max-width: 320px; margin: 0 auto 10px; text-align: left; font-size: 14px; }
+.verdict .tally > div { display: flex; justify-content: space-between; gap: 12px; padding: 4px 10px; border-radius: 8px; background: rgba(255, 250, 238, 0.55); }
+.verdict .tally dt { color: var(--ink-soft); }
+.verdict .tally dd { margin: 0; font-weight: 800; }
+.verdict .suite { margin: 0 auto; max-width: 420px; padding: 9px 14px; border-radius: 12px; border: 1px dashed rgba(143, 63, 16, 0.55); font-weight: 700; font-size: 14px; }
+.verdict .actions { justify-content: center; flex-direction: column; align-items: center; gap: 4px; }
+.verdict .actions .hero { min-height: 56px; }
+.verdict .actions .quiet { background: none; border-color: transparent; color: var(--ink-soft); }
+.file [style*='--i'] { animation: file-in 0.42s cubic-bezier(0.2, 0.9, 0.3, 1.25) both; animation-delay: calc(var(--i) * var(--file-step, 0.3s)); }
+@keyframes file-in { from { opacity: 0; transform: translateY(12px) scale(0.96); } to { opacity: 1; transform: none; } }
+
+/* Téléphone couché : chiffres sur trois colonnes, boutons toujours à l'écran. */
+@media (max-height: 500px) {
+  .verdict h2 { font-size: 28px; margin: 2px 0 4px; }
+  .verdict .exploit { font-size: 17px; margin-bottom: 6px; }
+  .verdict .tally { grid-template-columns: repeat(3, 1fr); max-width: none; margin-bottom: 6px; }
+  .verdict .actions { flex-direction: row; justify-content: center; position: sticky; bottom: -22px; margin: 6px -22px -22px; padding: 12px 22px; background: linear-gradient(180deg, rgba(232, 214, 174, 0), var(--parch-2) 34%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .coach-hand, .coach-veil::after { animation: none; }
+  .file [style*='--i'] { animation: none; animation-delay: 0s; }
+}

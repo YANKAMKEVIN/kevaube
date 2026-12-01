@@ -1,6 +1,6 @@
 {
   "name": "kevaube",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "private": true,
   "description": "Kevaube — simulation de colonie : fonder un village dans le Val d'Aube et le faire durer des générations",
   "type": "module",
@@ -12,12 +12,13 @@
     "lint": "eslint .",
     "test": "vitest run",
     "e2e": "node e2e/playthrough.mjs",
-    "ci": "npm run typecheck && npm run lint && npm test && npm run build && npm run e2e && npm run e2e:acces",
+    "ci": "npm run typecheck && npm run lint && npm test && npm run build && npm run e2e && npm run e2e:acces && npm run e2e:grille",
     "mobile:sync": "npm run build && node mobile/check-dist.mjs && cap sync android",
     "mobile:icones": "node mobile/icones.mjs",
     "mobile:apk": "npm run mobile:sync && cd android && ./gradlew --no-daemon assembleRelease",
     "mobile:test": "node e2e/android.mjs",
-    "e2e:acces": "node e2e/acces.mjs"
+    "e2e:acces": "node e2e/acces.mjs",
+    "e2e:grille": "node e2e/grille.mjs"
   },
   "devDependencies": {
     "@capacitor/cli": "8.6.3",

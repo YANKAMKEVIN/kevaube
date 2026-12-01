@@ -5,6 +5,7 @@ import '@fontsource/nunito/600.css';
 import '@fontsource/nunito/700.css';
 import '@fontsource/nunito/800.css';
 import './style.css';
+import './grille.css';
 import { App } from './game/app';
 import { loadIllustrations } from './ui/illustrations';
 import { forceEvent } from './core/events';

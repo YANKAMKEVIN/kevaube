@@ -44,6 +44,8 @@ jobs:
           E2E_EXPECT_DAY: 366
       - name: Accessibilité (clavier, appuis longs, au doigt sur 7 tailles d'écran)
         run: npm run e2e:acces
+      - name: Grille mobile (accueil, deux touchers, premier geste guidé, contrastes, fin de partie)
+        run: npm run e2e:grille
       - uses: actions/upload-artifact@v4
         if: always()
         with:
