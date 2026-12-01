@@ -31,7 +31,7 @@ export class Hud {
   private chapterKey = '';
   private dock!: HTMLElement;
   private dockBtns: Record<string, HTMLButtonElement> = {};
-  private builder: BuildDrawer;
+  readonly builder: BuildDrawer;
   private drawer: HTMLElement;
   private toasts!: HTMLElement;
   private bannerEl!: HTMLElement;
@@ -185,6 +185,9 @@ export class Hud {
     if (this.resbar.style.top !== `${resTop}px`) this.resbar.style.top = `${resTop}px`;
     const chTop = resTop + this.resbar.offsetHeight + 8;
     if (this.chapterEl.style.top !== `${chTop}px`) this.chapterEl.style.top = `${chTop}px`;
+    // Sur téléphone, le bandeau de chapitre s'affiche sous le chapitre replié, jamais par-dessus.
+    const bTop = window.innerWidth < 640 ? `${Math.max(window.innerHeight * 0.22, chTop + this.chapterEl.offsetHeight + 8)}px` : '';
+    if (this.bannerEl.style.top !== bTop) this.bannerEl.style.top = bTop;
     // La fiche (à droite) commence sous la barre d'état, même repliée sur deux rangées (téléphone couché) :
     // elle ne cache plus les boutons de vitesse ni le menu. Sur téléphone debout, elle est ancrée en bas (CSS).
     const panelTop = window.innerWidth >= 640 ? `${resTop}px` : '';
@@ -214,7 +217,7 @@ export class Hud {
       if (el.parentElement !== this.resbar || this.resbar.children[show.indexOf(k)] !== el) this.resbar.insertBefore(el, this.resbar.children[show.indexOf(k)] ?? null);
       if (k === 'food') {
         const f = Math.floor(w.foodTotal());
-        el.innerHTML = `<i>🧺</i>${f}<small style="opacity:.6">/${capF}</small>`;
+        el.innerHTML = `<i>🧺</i>${f}<small style="opacity:.8">/${capF}</small>`;
         el.title = 'Vivres : ' + FOOD_IDS.filter((r) => s.stock[r] >= 1).map((r) => `${RESOURCES[r].label} ${Math.floor(s.stock[r])}`).join(', ');
         el.classList.toggle('full', f >= capF - 2);
         el.classList.toggle('low', f < s.colonists.length * 6);

@@ -51,7 +51,11 @@ export function drawOverlay(g: G2, cam: Camera, w: World, ov: Overlay, disp: Rea
     g.fillRect(p.x, p.y, d.w * S, d.h * S);
     g.strokeStyle = ov.ghost.ok ? 'rgba(170,255,170,0.95)' : 'rgba(255,120,100,0.95)';
     g.lineWidth = 2;
+    // Jamais la couleur seule : un emplacement refusé est barré d'une croix et cerné de tirets.
+    if (!ov.ghost.ok) g.setLineDash([7, 5]);
     g.strokeRect(p.x, p.y, d.w * S, d.h * S);
+    g.setLineDash([]);
+    if (!ov.ghost.ok) cross(g, p.x, p.y, d.w * S, d.h * S, 'rgba(255,120,100,0.95)', 3);
     if (!d.walkable) {
       const e = cam.toScreen(ov.ghost.x + (d.w >> 1), ov.ghost.y + d.h);
       g.fillStyle = 'rgba(255,240,200,0.5)';
@@ -64,8 +68,16 @@ export function drawOverlay(g: G2, cam: Camera, w: World, ov: Overlay, disp: Rea
       const p = cam.toScreen(r.x, r.y);
       g.fillStyle = r.ok ? 'rgba(220,190,120,0.55)' : 'rgba(230,80,60,0.4)';
       g.fillRect(p.x + S * 0.15, p.y + S * 0.15, S * 0.7, S * 0.7);
+      if (!r.ok) cross(g, p.x + S * 0.15, p.y + S * 0.15, S * 0.7, S * 0.7, 'rgba(255,225,215,0.9)', 2);
     }
   }
+}
+
+/** Croix dans un rectangle : marque un emplacement refusé. */
+function cross(g: G2, x: number, y: number, w: number, h: number, color: string, width: number): void {
+  const m = Math.min(w, h) * 0.22;
+  line(g, x + m, y + m, x + w - m, y + h - m, color, width);
+  line(g, x + w - m, y + m, x + m, y + h - m, color, width);
 }
 
 function circle(g: G2, cam: Camera, x: number, y: number, r: number, color: string): void {

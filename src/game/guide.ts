@@ -1,7 +1,9 @@
 import { pressingIn, rebuildKeepingFocus } from '../ui/a11y';
+import { Coach } from '../ui/coach';
 import { clear, h } from '../ui/dom';
 import type { Hud } from '../ui/hud';
 import { buildingPanel, colonistPanel } from '../ui/panels';
+import type { Camera } from '../render/camera';
 import { saveSeenTips, type SafeStore } from './storage';
 import { TIPS } from './tips';
 import type { Host } from './types';
@@ -10,16 +12,30 @@ export interface GuideHost extends Host {
   readonly hud: Hud | null;
   readonly store: SafeStore;
   readonly autoplay: boolean;
+  readonly renderer: { readonly cam: Camera };
+  modalOpen(): boolean;
 }
 
-/** Conseils du tutoriel et panneau latéral de la sélection. */
+/** Premier geste guidé, conseils du tutoriel et panneau latéral de la sélection. */
 export class Guide {
   private tipShown: string | null = null;
+  private coach: Coach | null = null;
 
   constructor(
     private readonly host: GuideHost,
     private readonly seenTips: Set<string>,
   ) {}
+
+  /** À l'entrée dans une partie : la main du premier geste, si le joueur n'a encore jamais bâti. */
+  enter(): void {
+    const hud = this.host.hud;
+    this.coach = hud ? new Coach(this.host, hud.root, hud.builder, (text) => hud.hint(text)) : null;
+  }
+
+  /** À chaque image : la main suit l'état du jeu et la caméra. */
+  frame(ghost: { x: number; y: number; ok: boolean } | null): void {
+    if (this.host.hud) this.coach?.frame(ghost);
+  }
 
   /** Le conseil affiché a été remplacé par un autre message. */
   forgetTip(): void {
@@ -37,7 +53,8 @@ export class Guide {
       }
       return;
     }
-    if (this.tipShown) return;
+    // La main du premier geste parle seule : les conseils écrits viennent après.
+    if (this.tipShown || this.coach?.active) return;
     for (const t of TIPS) {
       if (this.seenTips.has(t.id) || !t.when(host.world)) continue;
       this.tipShown = t.id;

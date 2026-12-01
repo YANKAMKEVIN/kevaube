@@ -20,13 +20,18 @@ const GROUPS: { id: BuildingGroup; label: string }[] = [
 /** Tiroir de construction : onglets par famille et cartes de bâtiments. Ne se redessine que si son contenu change. */
 export class BuildDrawer {
   readonly el = h('div', { class: 'drawer parch', testid: 'drawer' });
-  private tab: BuildingGroup = 'habitat';
+  /** Famille affichée. */
+  tab: BuildingGroup = 'habitat';
   private key = '';
 
   constructor(
     private host: Host,
     private toast: Toast,
   ) {}
+
+  get open(): boolean {
+    return this.el.classList.contains('open');
+  }
 
   /** Force le prochain update() à tout redessiner. */
   invalidate(): void {
@@ -82,7 +87,7 @@ export class BuildDrawer {
           },
         },
         h('img', { src: thumb(t, 104), alt: '' }),
-        h('div', {}, h('b', {}, d.label), h('small', { class: 'cost' }, lock || cost || 'Gratuit'), h('small', {}, shortDesc(t))),
+        h('div', {}, h('b', {}, d.label), h('small', { class: 'cost' }, lock || (cost && !afford(t) ? `${cost} · manque` : cost) || 'Gratuit'), h('small', {}, shortDesc(t))),
       );
       grid.append(card);
     }

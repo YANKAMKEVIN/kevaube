@@ -10,7 +10,8 @@ import type { World } from '../core/world';
 import { Renderer } from '../render/renderer';
 import { clear } from '../ui/dom';
 import { Hud } from '../ui/hud';
-import { renderEnd, showScreen } from '../ui/screens';
+import { showScreen } from '../ui/screens';
+import { renderEnd } from '../ui/verdict';
 import { Input } from './input';
 import { FixedStep, FrameBudget, MAX_FRAME_DT, effectiveDpr, initialQuality } from './clock';
 import { Controls, modeHint } from './controls';
@@ -155,6 +156,7 @@ export class App implements Host, MenuHost {
     this.screen = 'game';
     showScreen('game');
     this.hud = new Hud(this);
+    this.guide.enter();
     const camp = w.s.buildings.find((b) => b.type === 'camp') ?? w.s.buildings[0];
     const cam = this.renderer.cam;
     if (camp) {
@@ -353,7 +355,9 @@ export class App implements Host, MenuHost {
   }
 
   private draw(now: number, dt: number): void {
-    this.renderer.draw(this.world, now / 1000, dt, this.controls.overlay());
+    const ov = this.controls.overlay();
+    this.renderer.draw(this.world, now / 1000, dt, ov);
+    this.guide.frame(ov.ghost ?? null);
     if (this.options.quality === 'auto') this.autoQuality();
     const c = calendar(this.world.s.tick);
     this.audio.ambient(c.hour, c.season, this.world.temperature(c), this.speed > 0);
