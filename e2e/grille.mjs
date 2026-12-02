@@ -194,7 +194,7 @@ try {
     ok(c.hand.t >= 0 && c.hand.b <= h + 1 && c.hand.l >= -1 && c.hand.r <= w + 1, `${label} : la main est entière à l'écran (${JSON.stringify(c.hand)})`);
     ok(await page.$eval('[data-testid=tool-build]', (e) => e.classList.contains('coach-lit')), `${label} : « Bâtir » est éclairé`);
     ok((await filterOf(page, '[data-testid=tool-road]')) === DIM, `${label} : les autres outils sont assombris`);
-    ok((await page.$eval('[data-testid=hint]', (e) => e.textContent)).includes('Touchez « Bâtir »'), `${label} : la consigne dit quoi toucher`);
+    ok((await page.$eval('[data-testid=hint]', (e) => e.textContent)).includes('Touche « Bâtir »'), `${label} : la consigne dit quoi toucher`);
     ok((await page.$eval('.coach-veil', (e) => getComputedStyle(e).pointerEvents)) === 'none', `${label} : le voile ne prend aucun toucher`);
     bad = await smallTargets(page, '#hud');
     ok(bad.length === 0, `${label}, partie, cibles :\n  ${bad.join('\n  ')}`);

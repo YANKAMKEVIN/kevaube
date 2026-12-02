@@ -93,7 +93,7 @@ export const HAND_REACH = 56;
  * consigne cacherait les fiches) ; cabane en main, la consigne de l'outil explique déjà le geste.
  */
 export function guideCaption(step: GuideStep): string | null {
-  return step.kind === 'outil' ? 'Vos colons n’ont pas de toit. Touchez « Bâtir ».' : null;
+  return step.kind === 'outil' ? 'Tes colons n’ont pas de toit. Touche « Bâtir ».' : null;
 }
 
 /**

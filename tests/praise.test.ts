@@ -23,13 +23,13 @@ describe('victoire', () => {
   });
 
   it('la phrase nomme ce que le joueur a accompli, avec ses chiffres', () => {
-    expect(performanceLine(won)).toBe('9 hivers traversés, 12 naissances, jusqu’à 41 habitants sous votre garde.');
+    expect(performanceLine(won)).toBe('9 hivers traversés, 12 naissances, jusqu’à 41 habitants sous ta garde.');
     expect(performanceLine({ ...won, years: 3 })).toContain('Phare allumé en 3 ans à peine');
     expect(performanceLine({ ...won, years: 0 })).not.toContain('Phare allumé');
     expect(performanceLine({ ...won, stats: { ...stats, generations: 4 } })).toBe('4 générations ont porté le chantier à travers 9 hivers.');
     expect(performanceLine({ ...won, stats: { ...stats, wolvesRepelled: 7 } })).toContain('7 loups repoussés');
     expect(performanceLine({ ...won, stats: { ...stats, trades: 12 } })).toContain('12 échanges conclus');
-    expect(performanceLine({ ...won, stats: { ...stats, winters: 1, births: 1 } })).toBe('1 hiver traversé, 1 naissance, jusqu’à 41 habitants sous votre garde.');
+    expect(performanceLine({ ...won, stats: { ...stats, winters: 1, births: 1 } })).toBe('1 hiver traversé, 1 naissance, jusqu’à 41 habitants sous ta garde.');
   });
 
   it('la suite annonce le prochain défi : difficulté, puis vallée, puis mode libre', () => {
@@ -64,14 +64,14 @@ describe('échec', () => {
   it('la suite donne un conseil lié à la cause, et l’écran n’aligne pas de zéros', () => {
     expect(nextReward(lost)).toContain('hutte de cueillette');
     expect(nextReward({ ...lost, causes: ['le froid'] })).toContain('billot de chauffe');
-    expect(nextReward({ ...lost, causes: [] })).toContain('rallumez le feu');
+    expect(nextReward({ ...lost, causes: [] })).toContain('rallume le feu');
     expect(verdictStats(lost)).toEqual([['Population maximale', 8], ['Hivers', 1]]);
   });
 
   it('chaque cause de décès du jeu a son explication et son conseil', () => {
     for (const cause of ['la faim', 'le froid', 'la fièvre', 'ses blessures', 'grand âge']) {
       expect(performanceLine({ ...lost, causes: [cause] }), cause).not.toContain('Le dernier habitant s’en est allé.');
-      expect(nextReward({ ...lost, causes: [cause] }), cause).not.toContain('rallumez le feu');
+      expect(nextReward({ ...lost, causes: [cause] }), cause).not.toContain('rallume le feu');
     }
     // Les causes écrites par la simulation sont bien celles que l'on explique.
     const needs = readFileSync(new URL('../src/core/needs.ts', import.meta.url), 'utf8');

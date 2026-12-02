@@ -68,7 +68,7 @@ function research(host: Host, el: HTMLElement): void {
       { class: 'muted' },
       schools
         ? `Les érudits de la Maison du savoir étudient le projet choisi. ${w.s.knowledgeBank > 0 ? `Savoir en réserve : ${Math.floor(w.s.knowledgeBank)}.` : ''}`
-        : "Bâtissez une Maison du savoir (onglet Vie du village) et confiez-lui des érudits pour faire avancer le savoir.",
+        : "Bâtis une Maison du savoir (onglet Vie du village) et confie-lui des érudits pour faire avancer le savoir.",
     ),
   );
   const grid = h('div', { class: 'techs' });
@@ -257,11 +257,11 @@ function options(host: Host, el: HTMLElement): void {
 
 export const HELP: [string, string][] = [
   ['Le but', "Mener le village à travers douze chapitres, jusqu'à l'allumage du Grand Phare. Chaque chapitre fixe quelques objectifs, visibles en haut à gauche."],
-  ['Les habitants', 'Ils vivent seuls : ils mangent, dorment, se réchauffent, travaillent, tombent amoureux et vieillissent. Vous ne les commandez pas un par un ; vous décidez de ce que le village bâtit et de qui y travaille.'],
-  ['Bâtir', 'Choisissez un bâtiment dans « Bâtir », puis touchez la carte. Les bâtisseurs apportent les matériaux et montent le chantier. « Prioritaire » fait passer un chantier en premier.'],
-  ['Travail', "Touchez un atelier pour régler le nombre d'ouvriers. Les adultes sans poste deviennent bâtisseurs ou ramassent du bois."],
+  ['Les habitants', 'Ils vivent seuls : ils mangent, dorment, se réchauffent, travaillent, tombent amoureux et vieillissent. Tu ne les commandes pas un par un : tu décides de ce que le village bâtit et de qui y travaille.'],
+  ['Bâtir', 'Choisis un bâtiment dans « Bâtir », puis touche la carte. Les bâtisseurs apportent les matériaux et montent le chantier. « Prioritaire » fait passer un chantier en premier.'],
+  ['Travail', "Touche un atelier pour régler le nombre d'ouvriers. Les adultes sans poste deviennent bâtisseurs ou ramassent du bois."],
   ['L’hiver', 'Il fait froid, la nourriture ne pousse plus. Avant les neiges : bûches de chauffe (fendeur), maisons solides, manteaux et des réserves pour plusieurs semaines.'],
-  ['Le savoir', "La Maison du savoir produit du savoir. Choisissez un projet dans « Savoir » pour débloquer champs, maisons de pierre, forge et la suite."],
+  ['Le savoir', "La Maison du savoir produit du savoir. Choisis un projet dans « Savoir » pour débloquer champs, maisons de pierre, forge et la suite."],
   ['Commandes', 'Glisser pour se déplacer, pincer ou molette pour zoomer. Clavier : Espace = pause, 1-4 = vitesse, B = bâtir, flèches puis Entrée = viser et poser le bâtiment, R = chemins, Tab = parcourir les boutons, Échap = annuler.'],
 ];
 

@@ -53,7 +53,7 @@ const EVENTS: EventDef[] = [
       const c = w.cal();
       const n = 2 + Math.min(4, Math.floor(c.year / 2)) + (w.s.difficulty === 'implacable' ? 1 : 0);
       spawnWolves(w, n);
-      w.log(`Une meute de ${n} loups rôde aux lisières. Rentrez les enfants !`, 'bad');
+      w.log(`Une meute de ${n} loups rôde aux lisières. Rentre les enfants !`, 'bad');
     },
   },
   {
