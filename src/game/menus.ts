@@ -1,6 +1,6 @@
 import { deleteSlot, type Slot } from '../core/save';
 import type { Difficulty, MapId } from '../core/state';
-import { renderLoad, renderNewGame, renderTitle, showScreen, type ScreenActions } from '../ui/screens';
+import { defaultFoundation, renderLoad, renderNewGame, renderTitle, showScreen, type ScreenActions } from '../ui/screens';
 import type { SafeStore } from './storage';
 import type { SfxName } from './types';
 
@@ -42,6 +42,7 @@ export function showTitleMenu(host: MenuHost): void {
       host.enterMenu();
       renderNewGame(a);
     },
+    foundNow: () => host.startGame(defaultFoundation()),
     openLoad: () => {
       host.sfx('open');
       showScreen('load');
