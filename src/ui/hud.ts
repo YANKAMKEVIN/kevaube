@@ -241,7 +241,7 @@ export class Hud {
       if (this.chapterKey !== key) {
         this.chapterKey = key;
         clear(el);
-        el.append(h('div', { class: 'k' }, 'Mode libre'), h('h3', {}, 'Le Val brille'), h('p', { class: 'story' }, 'Le Grand Phare veille. Faites prospérer le village aussi longtemps que vous le souhaitez.'));
+        el.append(h('div', { class: 'k' }, 'Mode libre'), h('h3', {}, 'Le Val brille'), h('p', { class: 'story' }, 'Le Grand Phare veille. Fais prospérer le village aussi longtemps que tu le souhaites.'));
       }
       return;
     }

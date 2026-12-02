@@ -158,7 +158,7 @@ export function renderNewGame(act: ScreenActions): void {
       'div',
       { class: 'sheet parch found' },
       h('h2', {}, 'Fonder un village'),
-      h('p', { class: 'muted intro' }, 'Huit colons, une charrette et un feu. Choisissez la terre où tout commence.'),
+      h('p', { class: 'muted intro' }, 'Huit colons, une charrette et un feu. Choisis la terre où tout commence.'),
       cards,
       mapDesc,
       h('div', { class: 'row' }, h('b', { class: 'lbl' }, 'Difficulté'), diffSeg),

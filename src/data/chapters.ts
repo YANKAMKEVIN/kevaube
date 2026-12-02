@@ -149,7 +149,7 @@ export const CHAPTERS: Chapter[] = [
   },
   {
     title: 'L’Aube',
-    story: 'Allumez la flamme. Que le Val d’Aube brille pour les siècles à venir.',
+    story: 'Allume la flamme. Que le Val d’Aube brille pour les siècles à venir.',
     goals: [{ kind: 'lighthouse', stage: 3 }],
     reward: {},
     rewardText: 'la gloire éternelle du Val',

@@ -73,7 +73,7 @@ const WHY: Record<string, string> = {
 const ADVICE: Record<string, string> = {
   'la faim': 'Au prochain village : une hutte de cueillette et un ponton de pêche dès les premiers jours.',
   'le froid': 'Au prochain village : des cabanes pour tous et un billot de chauffe avant l’automne.',
-  'la fièvre': 'Au prochain village : cueillez des herbes et bâtissez une infirmerie.',
+  'la fièvre': 'Au prochain village : cueille des herbes et bâtis une infirmerie.',
   'ses blessures': 'Au prochain village : une tour de guet tient les loups à distance.',
   'grand âge': 'Au prochain village : des foyers heureux et bien logés voient naître des enfants.',
 };
@@ -90,7 +90,7 @@ export function performanceLine(v: Verdict): string {
   if (st.generations >= 3) return `${st.generations} générations ont porté le chantier à travers ${hivers(st.winters)}.`;
   if (st.wolvesRepelled >= 6) return `${traverses(st.winters)} et ${st.wolvesRepelled} loups repoussés : le Val est bien gardé.`;
   if (st.trades >= 10) return `${traverses(st.winters)} et ${st.trades} échanges conclus : les caravanes connaissent la route.`;
-  return `${traverses(st.winters)}, ${pl(st.births, 'naissance', 'naissances')}, jusqu’à ${st.maxPop} habitants sous votre garde.`;
+  return `${traverses(st.winters)}, ${pl(st.births, 'naissance', 'naissances')}, jusqu’à ${st.maxPop} habitants sous ta garde.`;
 }
 
 /** Chiffres de la partie, dans l'ordre où ils arrivent à l'écran. */
@@ -122,9 +122,9 @@ const NEXT_MAP: Record<MapId, string | null> = {
 export function nextReward(v: Verdict): string {
   if (!v.won) {
     const cause = mainCause(v.causes);
-    return (cause && ADVICE[cause]) ?? 'Le Val attend d’autres fondateurs : rallumez le feu.';
+    return (cause && ADVICE[cause]) ?? 'Le Val attend d’autres fondateurs : rallume le feu.';
   }
-  return NEXT_DIFFICULTY[v.difficulty] ?? NEXT_MAP[v.mapId] ?? 'Les trois vallées n’ont plus de secret pour vous : le mode libre est à vous.';
+  return NEXT_DIFFICULTY[v.difficulty] ?? NEXT_MAP[v.mapId] ?? 'Les trois vallées n’ont plus de secret pour toi : le mode libre est à toi.';
 }
 
 /** Délai d'arrivée du i-ème élément de la file (un toutes les 300 ms). */

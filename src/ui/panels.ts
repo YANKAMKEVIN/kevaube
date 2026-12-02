@@ -128,7 +128,7 @@ function sitePart(host: Host, b: Building): HTMLElement[] {
   out.push(h('div', { class: 'kv' }, h('span', {}, 'Coût'), h('span', {}, resList(siteCost(b)) || '—'), h('span', {}, 'Manque'), h('span', {}, missing.length ? resList(Object.fromEntries(missing)) : 'rien, on bâtit !')));
   if (missing.some(([r]) => w.s.stock[r] < 1)) out.push(h('p', { class: 'tag bad' }, 'Le stock du village ne suffit pas.'));
   const e = w.entry(b);
-  if (!BUILDINGS[b.type].walkable && !reachMap(w)[w.idx(e.x, e.y)]) out.push(h('p', { class: 'tag bad' }, 'Inaccessible : l’entrée est enclavée. Annulez ce chantier.'));
+  if (!BUILDINGS[b.type].walkable && !reachMap(w)[w.idx(e.x, e.y)]) out.push(h('p', { class: 'tag bad' }, 'Inaccessible : l’entrée est enclavée. Annule ce chantier.'));
   return out;
 }
 

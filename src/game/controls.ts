@@ -262,13 +262,13 @@ export function roadPath(x0: number, y0: number, x1: number, y1: number): Tile[]
 export function modeHint(m: Mode): string | null {
   switch (m.k) {
     case 'build':
-      return `${BUILDINGS[m.type].label} : touchez la carte pour viser, puis touchez l’aperçu pour bâtir.`;
+      return `${BUILDINGS[m.type].label} : touche la carte pour viser, puis touche l’aperçu pour bâtir.`;
     case 'road':
-      return 'Glissez pour tracer un chemin (on y marche plus vite). Retouchez « Chemins » pour effacer.';
+      return 'Glisse pour tracer un chemin (on y marche plus vite). Retouche « Chemins » pour effacer.';
     case 'unroad':
-      return 'Glissez sur un chemin pour l’effacer.';
+      return 'Glisse sur un chemin pour l’effacer.';
     case 'demolish':
-      return 'Touchez un bâtiment pour le raser (les matériaux sont en partie rendus).';
+      return 'Touche un bâtiment pour le raser (les matériaux sont en partie rendus).';
     default:
       return null;
   }
