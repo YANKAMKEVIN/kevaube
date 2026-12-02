@@ -30,7 +30,7 @@ export function showScreen(id: ScreenId): void {
  * Écran titre : le monde de démonstration tourne derrière. Un seul gros bouton sous le pouce
  * (fonder, ou continuer la partie gardée) ; le reste tient en une rangée de boutons discrets.
  */
-export function renderTitle(store: SlotStore, act: ScreenActions & { cont(): void; newGame(): void; openLoad(): void }): void {
+export function renderTitle(store: SlotStore, act: ScreenActions & { cont(): void; newGame(): void; foundNow(): void; openLoad(): void }): void {
   const el = $('#title');
   clear(el);
   const auto = slotInfo(store, 'auto');
@@ -50,7 +50,8 @@ export function renderTitle(store: SlotStore, act: ScreenActions & { cont(): voi
   help.append(h('div', { class: 'actions' }, closeHelp));
   const hero = auto
     ? h('button', { class: 'btn primary hero', testid: 'continue', onclick: () => act.cont() }, 'Continuer', h('small', {}, `${auto.village} · jour ${auto.day}`))
-    : h('button', { class: 'btn primary hero', testid: 'new-game', onclick: () => act.newGame() }, 'Fonder un village');
+    : // Premier lancement : un toucher et le village est fondé ; le choix de la terre reste à côté, en discret.
+      h('button', { class: 'btn primary hero', testid: 'found-now', onclick: () => act.foundNow() }, 'Fonder un village');
   el.append(
     h('div', { class: 'logo' }, h('h1', {}, 'Kev', h('span', {}, 'aube')), h('p', {}, 'Chroniques d’un village au bout du monde')),
     h(
@@ -60,7 +61,7 @@ export function renderTitle(store: SlotStore, act: ScreenActions & { cont(): voi
       h(
         'div',
         { class: 'title-more' },
-        auto ? h('button', { class: 'btn quiet', testid: 'new-game', onclick: () => act.newGame() }, 'Nouvelle partie') : null,
+        h('button', { class: 'btn quiet', testid: 'new-game', onclick: () => act.newGame() }, auto ? 'Nouvelle partie' : 'Choisir ma terre'),
         any ? h('button', { class: 'btn quiet', testid: 'load-game', onclick: () => act.openLoad() }, 'Charger') : null,
         howTo,
       ),
@@ -117,15 +118,24 @@ function mapPreview(mapId: MapId, seed: number): HTMLCanvasElement {
 }
 
 /** Fondation : tout tient à l'écran d'un téléphone, le bouton « Allumer le premier feu » sans défiler. */
+/**
+ * Village fondé sans formulaire : le Val d'Aube, la difficulté prévue (Rude), un nom tiré de la graine.
+ * C'est aussi ce que le formulaire propose d'emblée. `?seed=…` dans l'adresse fixe la vallée (tests).
+ */
+export function defaultFoundation(search: string = location.search, random: () => number = Math.random): { mapId: MapId; difficulty: Difficulty; villageName: string; seed: number } {
+  const forced = Number(new URLSearchParams(search).get('seed'));
+  const seed = Number.isInteger(forced) && forced > 0 ? forced : (random() * 2 ** 31) >>> 0;
+  return { mapId: 'val', difficulty: 'rude', villageName: VILLAGE_NAMES[seed % VILLAGE_NAMES.length]!, seed };
+}
+
 export function renderNewGame(act: ScreenActions): void {
   const el = $('#newgame');
   clear(el);
-  let mapId: MapId = 'val';
-  let diff: Difficulty = 'rude';
-  // ?seed=… dans l'adresse fixe la vallée (parties reproductibles, tests).
-  const forced = Number(new URLSearchParams(location.search).get('seed'));
-  let seed = Number.isInteger(forced) && forced > 0 ? forced : (Math.random() * 2 ** 31) >>> 0;
-  const name = h('input', { class: 'text', value: VILLAGE_NAMES[seed % VILLAGE_NAMES.length]!, maxlength: 24, testid: 'village-name', 'aria-label': 'Nom du village' });
+  const base = defaultFoundation();
+  let mapId: MapId = base.mapId;
+  let diff: Difficulty = base.difficulty;
+  let seed = base.seed;
+  const name = h('input', { class: 'text', value: base.villageName, maxlength: 24, testid: 'village-name', 'aria-label': 'Nom du village' });
   const cards = h('div', { class: 'cards' });
   // Sur téléphone, les cartes sont réduites à leur aperçu : la description de la terre choisie est écrite dessous.
   const mapDesc = h('p', { class: 'muted map-desc', testid: 'map-desc' });

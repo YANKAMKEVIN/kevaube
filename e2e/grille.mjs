@@ -160,18 +160,17 @@ try {
     watch(page, label);
     const t0 = Date.now();
     await page.goto(URL);
-    await page.waitForSelector('[data-testid=new-game]');
+    await page.waitForSelector('[data-testid=found-now]');
     let taps = 0;
 
     // ---- Accueil ----
-    await checkHero(page, label, 'new-game', h);
+    await checkHero(page, label, 'found-now', h);
     let bad = await smallTargets(page, '#title');
     ok(bad.length === 0, `${label}, accueil, cibles :\n  ${bad.join('\n  ')}`);
     ok((await page.$$('#title img.studio, #title .splash')).length === 0, `${label} : aucun logo de studio`);
 
-    // ---- Fondation : le bouton pour commencer est à l'écran sans défiler ----
+    // ---- Fondation au choix (« Choisir ma terre », discret) : le bouton pour commencer est à l'écran sans défiler ----
     await page.tap('[data-testid=new-game]');
-    taps++;
     await page.waitForFunction(() => document.body.dataset.screen === 'newgame');
     const start = await box(page, '[data-testid=start]');
     ok(start.y >= 0 && start.y + start.h <= h, `${label} : « Allumer le premier feu » visible sans défiler (bas à ${(start.y + start.h).toFixed(0)} px sur ${h})`);
@@ -182,11 +181,17 @@ try {
     bad = await smallTargets(page, '#newgame');
     ok(bad.length === 0, `${label}, fondation, cibles :\n  ${bad.join('\n  ')}`);
 
-    // ---- Deux touchers, et la partie commence ----
-    await page.tap('[data-testid=start]');
+    await page.tap('[data-testid=found-back]');
+    await page.waitForSelector('#title [data-testid=found-now]');
+
+    // ---- Un seul toucher, et la partie commence (le Val d'Aube, difficulté prévue) ----
+    const t1 = Date.now();
+    await page.tap('[data-testid=found-now]');
     taps++;
     await page.waitForSelector('[data-testid=dock]');
-    ok(taps <= 2, `${label} : ${taps} touchers entre l'accueil et la partie (2 au plus)`);
+    ok(taps === 1, `${label} : ${taps} toucher entre l'accueil et la partie (1 attendu)`);
+    ok((await page.evaluate(() => window.__kevaube.world.s.difficulty)) === 'rude', `${label} : partie lancée en difficulté prévue (Rude)`);
+    ok(Date.now() - t1 < 4000, `${label} : partie à l'écran ${Date.now() - t1} ms après le toucher`);
 
     // ---- Premier geste : la main désigne « Bâtir », le reste s'assombrit ----
     let c = await waitCoach(page, 'outil');
