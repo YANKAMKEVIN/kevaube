@@ -58,7 +58,7 @@ export class Guide {
     for (const t of TIPS) {
       if (this.seenTips.has(t.id) || !t.when(host.world)) continue;
       this.tipShown = t.id;
-      hud.hint(`💡 ${t.text}`, {
+      hud.hint(t.text, {
         label: 'Compris',
         run: () => {
           this.seenTips.add(t.id);

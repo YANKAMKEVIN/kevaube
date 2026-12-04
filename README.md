@@ -35,6 +35,17 @@ Les commandes :
 | Annuler / Menu | Échap | ☰ |
 | Boutons et fenêtres | Tab / Maj+Tab, Entrée | toucher |
 
+## Identité : chronique gravée sur bois (1.3.0)
+
+Le menu est un objet du monde du jeu : un feuillet de chronique posé sur le village, qui vit dans la vignette gravée au milieu de la page.
+
+- **Matière.** Parchemin à double filet gravé pour les pages (feuillet de titre, fenêtres, fiches, page de chapitre), bois encré pour la réglette d'outils et la consigne. Plus de cartes arrondies ni de pastilles : coins vifs partout.
+- **Lettrage.** IM Fell English SC pour les titres et les boutons (fichier woff2 embarqué dans `src/fonts/`, licence OFL à côté : `src/fonts/OFL-IM-Fell-English-SC.txt`). Chaque titre porte sa lettrine dans un bloc d'encre.
+- **Boutons.** Une ligne de chronique avec sa lettrine (`src/ui/chronique/ligne.ts`), des renvois à pied-de-mouche, des cartouches à pans coupés pour les petites actions.
+- **Vocabulaire.** On ne « joue » pas : on **ouvre la chronique**, on **reprend le récit**, on consigne la partie, on referme la chronique (`src/ui/chronique/texte.ts`).
+- **Mouvement.** La braise respire sous la lettrine principale (opacité et échelle seulement) ; elle reste fixe sous `prefers-reduced-motion`.
+- **Couleurs.** Encre `#23201C`, parchemin `#E8DCC0`, vert-de-gris `#5F6B58` pour ce qui est accompli, et la braise `#E86A2A`, seule couleur vive : lettrine principale, alerte, ce qui avance. Les glyphes des ressources sont passés à l'encre. `tests/palette.test.ts` et `tests/chronique.test.ts` le vérifient.
+
 ## Qualité et technique
 
 - **TypeScript strict** et modulaire. Le cœur de la simulation (`src/core`) est indépendant du rendu (`src/render`) et de l'interface (`src/ui`). Aucun fichier ne dépasse 400 lignes, et une règle ESLint l'impose.
@@ -79,11 +90,11 @@ Les commandes :
 
   Les captures vont dans `e2e/out/`. Variables utiles : `E2E_PORT` (port du serveur ; par défaut un port libre tiré entre 5200 et 5999, jamais un serveur déjà lancé, et la page servie est vérifiée), `E2E_SEED`, `E2E_MAX_DAYS`, `E2E_EXPECT_DAY` (jour de victoire attendu), `CHROMIUM_PATH`.
 - **Accessibilité** (`npm run e2e:acces`, 153 vérifications dans Chromium).
-  - **Clavier.** Chaque fenêtre est une fenêtre de dialogue : le focus y entre, Tab et Maj+Tab y restent, Échap la ferme et rend le focus au bouton qui l’avait ouverte. Un contour doré montre toujours le focus. On bâtit sans souris (voir les commandes). Le chapitre se replie avec Entrée. Les flèches ne déplacent plus la carte derrière une fenêtre, et une flèche tenue pendant un Alt+Tab ne fait plus défiler la carte sans fin.
+  - **Clavier.** Chaque fenêtre est une fenêtre de dialogue : le focus y entre, Tab et Maj+Tab y restent, Échap la ferme et rend le focus au bouton qui l’avait ouverte. Un contour épais (encre sur le parchemin, braise sur le bois et la carte) montre toujours le focus. On bâtit sans souris (voir les commandes). Le chapitre se replie avec Entrée. Les flèches ne déplacent plus la carte derrière une fenêtre, et une flèche tenue pendant un Alt+Tab ne fait plus défiler la carte sans fin.
   - **Fenêtres vivantes.** La fiche d’un bâtiment et les fenêtres Habitants, Savoir, Caravane et Chronique se redessinent 4 fois par seconde. Elles gardent maintenant le focus clavier, et attendent qu’un bouton enfoncé soit relâché avant de se redessiner.
   - **Au doigt.** Sur sept tailles, du 320 px au téléphone couché et à la tablette, chaque bouton fait au moins 44 px, tient dans l’écran et n’est recouvert par rien. Sur téléphone couché, le chapitre est replié et la fiche ne cache plus les vitesses. Les tailles des boutons ne changent pas à la souris.
-- **Grille mobile** (`npm run e2e:grille`, 178 vérifications dans Chromium, sur 412 × 915 et 360 × 640).
-  - **Accueil.** Un seul gros bouton ambre (« Fonder un village », ou « Continuer » quand une partie est gardée), centré entre 72 et 79 % de la hauteur, d'au moins 240 × 52 px. Le reste tient en boutons discrets.
+- **Grille mobile** (`npm run e2e:grille`, 242 vérifications dans Chromium, sur 412 × 915 et 360 × 640).
+  - **Accueil.** Une seule ligne à lettrine de braise (« Ouvrir la chronique », ou « Reprendre le récit » quand une partie est gardée), centrée entre 72 et 79 % de la hauteur, d'au moins 240 × 52 px. Le reste tient en renvois discrets (¶).
   - **Deux touchers avant de jouer.** L'écran de fondation tient sur un petit téléphone sans défiler.
   - **Premier geste guidé.** Une main désigne « Bâtir », la cabane, puis une clairière ; la cible est éclairée, le reste assombri. La main ne prend aucun toucher, s'efface à la première cabane posée et ne revient plus (profil versionné `kevaube.profil`, les appareils d'avant la 1.2.0 sont migrés).
   - **Contrastes mesurés pixel par pixel** sur une carte toute blanche (le pire paysage : la neige), alpha composé : 4,5:1 au moins pour chaque texte, 3:1 pour le logo.
@@ -131,6 +142,8 @@ src/core/     simulation : monde, colons, besoins, travail, construction, saison
 src/data/     bâtiments, ressources, découvertes, chapitres, noms
 src/render/   rendu Canvas 2D : caméra, sol, bâtiments, personnages, lumière, météo
 src/ui/       interface : barre d'état, chapitre, construction, fiches, fenêtres, écrans
+src/ui/chronique/  habillage « chronique gravée » : lettrines, lignes de chronique, vocabulaire
+src/fonts/    police de titre embarquée (IM Fell English SC, OFL)
 src/game/     boucle de jeu (app, horloge, jalons), commandes du joueur, fenêtres, stockage, conseils, premier geste, fin de partie
 src/audio/    son synthétisé (WebAudio)
 tests/        tests Vitest

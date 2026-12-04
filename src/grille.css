@@ -1,51 +1,82 @@
-/* Accueil, fondation, premier geste guidé et fin de partie (grille de qualité mobile). */
+/* Feuillet de titre, fondation, premier geste guidé et fin de partie (grille de qualité mobile). */
 
-/* ---------- Écran titre : un seul gros bouton sous le pouce ---------- */
-/* Deux voiles sombres (logo en haut, boutons en bas) : le texte reste lisible quel que soit le paysage, le village vit entre les deux. */
-#title {
-  background: linear-gradient(180deg, rgba(14, 9, 5, 0.86) 0%, rgba(14, 9, 5, 0.82) 30%, rgba(14, 9, 5, 0) 44%, rgba(14, 9, 5, 0) 54%, rgba(14, 9, 5, 0.84) 66%, rgba(14, 9, 5, 0.92) 100%);
+/* ---------- Écran titre : un feuillet de chronique posé sur le village ---------- */
+/* Le feuillet est un objet : tête (titre à lettrine), vignette découpée où vit le village, corps (les lignes).
+   Tête et corps sont opaques : l'encre y tient ses 4,5:1 quel que soit le paysage derrière. */
+.feuillet {
+  position: absolute; left: 12px; right: 12px; top: calc(3% + var(--safe-top)); bottom: 2.5%; margin: 0 auto; max-width: 520px;
+  display: flex; flex-direction: column; color: var(--ink);
+  box-shadow: 0 0 0 1.5px var(--ink), 0 14px 34px rgba(12, 10, 8, 0.55);
 }
-#title .logo { position: absolute; left: 0; right: 0; top: 9%; margin: 0; padding: 0 12px; }
-.title-cta { position: absolute; left: 0; right: 0; top: 75.5%; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 0 16px; }
-.btn.hero { min-width: 260px; min-height: 60px; padding: 8px 28px; font-size: 20px; font-weight: 800; line-height: 1.15; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; text-shadow: 0 1px 0 rgba(255, 236, 190, 0.55); }
-.btn.hero small { font-size: 13px; font-weight: 700; max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* Le centre du gros bouton tombe à 75,5 % de la hauteur. */
-.title-cta > .hero { margin-top: -30px; }
-.title-more { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-.btn.quiet { min-height: 44px; padding: 8px 14px; font-size: 14px; font-weight: 700; background: rgba(30, 20, 12, 0.45); border-color: rgba(255, 220, 160, 0.22); box-shadow: none; }
-#title .credits { left: 0; right: 0; opacity: 1; color: #d9cbb0; }
-.title-help { position: absolute; left: 16px; right: 16px; top: 16px; margin: 0 auto; max-width: 640px; max-height: calc(100% - 32px); z-index: 2; box-shadow: 0 0 0 100vmax rgba(10, 6, 3, 0.62), var(--shadow); }
-.title-help h3 { margin-top: 8px; }
-.title-help p { margin: 2px 0; }
-/* « Fermer » reste sous le pouce pendant que l'aide défile. */
-.title-help .actions { position: sticky; bottom: -22px; margin: 6px -22px -22px; padding: 14px 22px 14px; background: linear-gradient(180deg, rgba(232, 214, 174, 0), var(--parch-2) 38%); }
-/* Petits téléphones : les boutons discrets peuvent tenir sur deux rangées, les crédits leur laissent la place. */
+.feuillet-tete, .feuillet-corps {
+  background-color: var(--parch);
+  background-image: radial-gradient(ellipse at 12% 0%, rgba(255, 250, 235, 0.5), transparent 55%), repeating-linear-gradient(0deg, rgba(90, 70, 40, 0.035) 0 1px, transparent 1px 3px);
+}
+.feuillet-tete { flex: none; padding: 9px 16px 14px; }
+/* Titre courant du feuillet, comme en tête d'une page imprimée. */
+.reclame { display: flex; justify-content: space-between; padding-bottom: 5px; margin-bottom: 12px; border-bottom: 3px double var(--ink); font-family: var(--font-title); font-size: 12px; letter-spacing: 0.16em; color: var(--ink-soft); }
+.logo { margin: 0; text-align: left; }
+.logo h1 { font-family: var(--font-title); font-weight: 400; font-size: clamp(42px, 12.5vw, 58px); margin: 0; letter-spacing: 0.03em; color: var(--ink); line-height: 1; white-space: nowrap; }
+/* Le bloc du « K » déborde largement sa lettre : la boîte du glyphe reste en deçà du filet intérieur. */
+.logo h1 .lettrine .lettre { font-size: 1em; }
+.logo h1 .lettrine { width: 1.5em; height: 1.5em; margin-right: 0.1em; vertical-align: -0.36em; box-shadow: inset 0 0 0 2px var(--ink), inset 0 0 0 3.5px rgba(232, 220, 192, 0.55); }
+.logo p { font-family: var(--font-text); font-style: italic; font-weight: 600; font-size: clamp(17px, 4.6vw, 21px); line-height: 1.15; margin: 10px 0 0; color: var(--ink-soft); }
+/* La vignette : une fenêtre dans le feuillet, cernée comme un bois gravé ; le village de démonstration y vit. */
+.vignette { position: relative; flex: 1; min-height: 60px; box-shadow: inset 0 0 0 4px var(--ink), inset 0 0 0 7px var(--parch), inset 0 0 0 8px var(--ink), inset 0 0 38px 10px rgba(20, 18, 15, 0.5); }
+.vignette-legende { position: absolute; right: 8px; bottom: 8px; padding: 2px 9px 3px; background: var(--parch); color: var(--ink); font-family: var(--font-text); font-style: italic; font-weight: 600; font-size: 14px; box-shadow: 0 0 0 1px var(--ink); }
+/* Le corps : la ligne principale a son centre à 75,5 % de la hauteur de l'écran (16 px + la moitié de ses 60 px). */
+.feuillet-corps { flex: none; height: calc(22vh + 46px); height: calc(22dvh + 46px); padding: 16px 16px 8px; display: flex; flex-direction: column; }
+.title-cta { display: flex; flex-direction: column; gap: 6px; }
+.title-cta > .hero { min-height: 60px; height: 60px; }
+.title-more { display: flex; flex-wrap: wrap; gap: 0 6px; margin: 0 -6px; }
+.credits { margin-top: auto; font-size: 11px; line-height: 1.35; color: var(--ink-soft); padding-top: 6px; border-top: 1px solid var(--filet-fin); }
+.title-help { position: absolute; left: 16px; right: 16px; top: 16px; width: auto; margin: 0 auto; max-width: 640px; max-height: calc(100% - 32px); z-index: 2; box-shadow: 0 0 0 1.5px var(--ink), inset 0 0 0 4px var(--parch), inset 0 0 0 5px var(--filet), 0 0 0 100vmax rgba(20, 18, 15, 0.62); }
+.title-help h3 { margin-top: 12px; }
+.title-help p { margin: 2px 0; font-size: 14px; }
+/* « Refermer » reste sous le pouce pendant que l'aide défile. */
+.title-help .actions { position: sticky; bottom: -17px; margin: 6px -17px -17px; padding: 14px 5px 5px; background: linear-gradient(180deg, rgba(232, 220, 192, 0), var(--parch) 38%); }
+/* Petits téléphones : les renvois peuvent tenir sur deux rangées, les crédits leur laissent la place ;
+   le centre de la ligne principale remonte à 72,5 % (le bas du feuillet à 98,5 %). */
 @media (max-height: 700px) {
-  .title-cta { top: 73.5%; gap: 8px; }
-  .title-more { gap: 6px; }
-  #title .credits { display: none; }
+  .feuillet { bottom: 1.5%; }
+  .feuillet-corps { height: calc(26vh + 46px); height: calc(26dvh + 46px); }
+  .feuillet-tete { padding-bottom: 10px; }
+  .reclame { margin-bottom: 8px; }
+  .logo p { margin-top: 6px; }
+  .credits { display: none; }
 }
-@media (max-height: 500px) {
-  #title .logo { top: 5%; }
-  #title .logo h1 { font-size: 48px; }
-  #title .logo p { font-size: 16px; margin-top: 2px; }
+/* Grand écran : le feuillet se range à gauche, le village vit à côté de lui. */
+@media (min-width: 900px) and (min-height: 501px) {
+  .feuillet { left: 7vw; right: auto; width: 440px; margin: 0; }
+}
+/* Téléphone couché : le feuillet tient à gauche sans vignette, le village vit à droite. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .feuillet { left: calc(12px + env(safe-area-inset-left, 0px)); right: auto; top: 50%; bottom: auto; transform: translateY(-50%); width: min(56%, 480px); max-height: calc(100% - 16px); margin: 0; }
+  .vignette { display: none; }
+  .feuillet-tete { padding: 8px 16px 0; }
+  .reclame { margin-bottom: 8px; }
+  .logo h1 { font-size: 44px; }
+  .logo p { font-size: 17px; margin-top: 6px; }
+  .feuillet-corps { height: auto; padding: 14px 16px 8px; }
+  .title-cta > .hero { min-height: 56px; height: 56px; }
 }
 
-/* ---------- Fondation : le bouton « Allumer le premier feu » est à l'écran sans défiler ---------- */
+/* ---------- Fondation : la ligne « Allumer le premier feu » est à l'écran sans défiler ---------- */
 .found .map-desc { display: none; margin: 0 0 10px; }
 .found .diff-desc { margin: 6px 0 0; }
 .found .name-row { margin-top: 12px; }
-.found .actions .hero { min-height: 52px; font-size: 18px; }
+.found .lbl { font-family: var(--font-title); font-weight: 400; font-size: 16px; }
 .found .actions { align-items: center; }
+.found .actions .hero { width: auto; flex: 1 1 280px; min-height: 56px; }
 @media (max-width: 640px) {
   #newgame, #load, #end { padding: 10px; }
-  .found { padding: 14px 16px 16px; }
-  .found h2 { font-size: 26px; margin-bottom: 2px; }
+  .found { padding: 15px 16px 14px; }
+  .found h2 { font-size: 24px; margin-bottom: 4px; }
   .found .intro { margin: 0 0 8px; }
   .found .cards { grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 0 0 6px; }
   .found .card canvas { height: 54px; }
-  .found .card .body { padding: 5px 6px 6px; }
-  .found .card b { font-size: 15px; line-height: 1.1; display: block; }
+  .found .card .body { padding: 4px 5px 5px; }
+  .found .card b { font-size: 14px; line-height: 1.1; display: block; }
   .found .card p { display: none; }
   .found .map-desc { display: block; min-height: 36px; }
   .found .lbl { display: none; }
@@ -53,8 +84,9 @@
   .found .seg button { flex: 1; padding: 7px 6px; }
   .found .name-row { margin-top: 8px; flex-wrap: nowrap; }
   .found .name-row input.text { flex: 1; min-width: 0; }
-  .found .actions { flex-direction: column-reverse; align-items: stretch; gap: 6px; margin-top: 10px; }
-  .found .actions .btn.ghost { background: none; border-color: transparent; box-shadow: none; color: var(--ink-soft); }
+  .found .actions { flex-direction: column-reverse; align-items: stretch; gap: 2px; margin-top: 10px; }
+  .found .actions .hero { flex: none; width: 100%; }
+  .found .actions .btn.ghost { align-self: center; }
 }
 
 /* ---------- Premier geste : main fantôme, cible éclairée, reste assombri ---------- */
@@ -63,51 +95,54 @@
 .coach[hidden], .coach-veil[hidden] { display: none; }
 .coach { position: absolute; left: 0; top: 0; width: 0; height: 0; }
 .coach-hand { position: absolute; left: -24px; top: -6px; width: 52px; height: 52px; overflow: visible; filter: drop-shadow(0 5px 8px rgba(0, 0, 0, 0.65)); animation: coach-tap 1.3s ease-in-out infinite; }
-.coach-hand path { fill: #fff3d6; stroke: #2b1d14; stroke-width: 2.5; stroke-linejoin: round; }
+.coach-hand path { fill: #e8dcc0; stroke: #23201c; stroke-width: 2.5; stroke-linejoin: round; }
 @keyframes coach-tap { 0%, 100% { transform: translateY(8px); } 50% { transform: translateY(0) scale(0.94); } }
-.coach-veil { position: absolute; inset: 0; background: radial-gradient(circle at var(--x, 50%) var(--y, 50%), rgba(10, 6, 3, 0) 0, rgba(10, 6, 3, 0) 58px, rgba(10, 6, 3, 0.5) 150px); }
-/* Sur la carte, un anneau marque l'endroit exact à toucher. */
+.coach-veil { position: absolute; inset: 0; background: radial-gradient(circle at var(--x, 50%) var(--y, 50%), rgba(20, 18, 15, 0) 0, rgba(20, 18, 15, 0) 58px, rgba(20, 18, 15, 0.5) 150px); }
+/* Sur la carte, un anneau de braise marque l'endroit exact à toucher. */
 .coach-veil[data-step='viser']::after, .coach-veil[data-step='poser']::after {
   content: ''; position: absolute; left: var(--x); top: var(--y); width: 76px; height: 76px; margin: -38px 0 0 -38px; border-radius: 50%;
-  border: 3px solid #fff3d6; box-shadow: 0 0 0 2px rgba(43, 29, 20, 0.7), 0 0 22px rgba(240, 160, 64, 0.8); animation: coach-ring 1.3s ease-in-out infinite;
+  border: 3px solid #e8dcc0; box-shadow: 0 0 0 2px rgba(35, 32, 28, 0.75), 0 0 22px rgba(232, 106, 42, 0.85); animation: coach-ring 1.3s ease-in-out infinite;
 }
 @keyframes coach-ring { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(0.86); opacity: 0.75; } }
-/* La cible garde sa lumière et gagne un halo ; ses voisines s'assombrissent (filter : une animation d'entrée n'écrase pas un filtre). */
+/* La cible garde sa lumière et gagne un liseré de braise ; ses voisines s'assombrissent (filter : une animation d'entrée n'écrase pas un filtre). */
 .coach-dim > :not(.coach-lit) { filter: brightness(0.5) saturate(0.6); }
-.coach-lit { box-shadow: 0 0 0 3px var(--amber), 0 0 18px rgba(240, 160, 64, 0.75); }
-.dock .coach-lit { background: rgba(240, 160, 64, 0.28); }
+.coach-lit { box-shadow: 0 0 0 3px var(--ember), 0 0 18px rgba(232, 106, 42, 0.75); }
+.dock button.coach-lit { background: rgba(232, 106, 42, 0.3); box-shadow: 0 0 0 3px var(--ember), 0 0 18px rgba(232, 106, 42, 0.75); }
 
-/* ---------- Jamais la couleur seule : une pastille accompagne chaque alerte ---------- */
+/* ---------- Jamais la couleur seule : une marque accompagne chaque alerte ---------- */
 .chip.warn::after, .res.low::after {
-  content: '!'; display: inline-grid; place-items: center; width: 15px; height: 15px; border-radius: 50%; background: #ffb49a; color: #2b1606; font-size: 11px; font-weight: 900; line-height: 1;
+  content: '!'; display: inline-grid; place-items: center; width: 15px; height: 15px; background: var(--ember); color: var(--ink); font-family: var(--font-ui); font-size: 11px; font-weight: 900; line-height: 1; animation: braise-pt 2.2s ease-in-out infinite alternate;
 }
-.res.full::after { content: 'max'; font-size: 9px; font-weight: 900; letter-spacing: 0.04em; text-transform: uppercase; }
+.res.full::after { content: 'max'; font-size: 11px; letter-spacing: 0.06em; color: var(--verdigris-ink); }
 
 /* ---------- Fin de partie : les lignes arrivent en file ---------- */
 .verdict { max-width: 620px; text-align: center; }
-.verdict .kicker { letter-spacing: 0.24em; text-transform: uppercase; font-size: 12px; font-weight: 800; color: var(--ember-ink); }
-.verdict h2 { font-size: clamp(30px, 8vw, 40px); line-height: 1.05; margin: 4px 0 8px; }
-.verdict .exploit { font-family: var(--font-title); font-size: 19px; font-style: italic; margin: 0 0 10px; }
-.verdict .tally { display: grid; gap: 4px; max-width: 320px; margin: 0 auto 10px; text-align: left; font-size: 14px; }
-.verdict .tally > div { display: flex; justify-content: space-between; gap: 12px; padding: 4px 10px; border-radius: 8px; background: rgba(255, 250, 238, 0.55); }
+.verdict .kicker { font-family: var(--font-title); letter-spacing: 0.22em; font-size: 13px; color: var(--ember-ink); }
+.verdict h2 { font-size: clamp(27px, 7.4vw, 38px); line-height: 1.1; margin: 6px 0 8px; }
+.verdict .exploit { font-family: var(--font-text); font-size: 19px; font-style: italic; font-weight: 600; line-height: 1.2; margin: 0 0 10px; }
+/* Les chiffres : des lignes de registre, pointillées dessous. */
+.verdict .tally { display: grid; gap: 0; max-width: 320px; margin: 0 auto 12px; text-align: left; font-size: 14px; }
+.verdict .tally > div { display: flex; justify-content: space-between; gap: 12px; padding: 4px 2px; background: linear-gradient(to right, var(--filet) 34%, transparent 0) bottom left / 4px 1px repeat-x; }
 .verdict .tally dt { color: var(--ink-soft); }
-.verdict .tally dd { margin: 0; font-weight: 800; }
-.verdict .suite { margin: 0 auto; max-width: 420px; padding: 9px 14px; border-radius: 12px; border: 1px dashed rgba(143, 63, 16, 0.55); font-weight: 700; font-size: 14px; }
-.verdict .actions { justify-content: center; flex-direction: column; align-items: center; gap: 4px; }
-.verdict .actions .hero { min-height: 56px; }
-.verdict .actions .quiet { background: none; border-color: transparent; color: var(--ink-soft); }
+.verdict .tally dd { margin: 0; font-family: var(--font-title); font-size: 17px; }
+/* Ce qui attend le joueur : une note de marge, entre deux filets. */
+.verdict .suite { margin: 0 auto; max-width: 420px; padding: 8px 6px; border-top: 1px solid var(--filet); border-bottom: 1px solid var(--filet); font-weight: 700; font-size: 14px; }
+.verdict .actions { justify-content: center; flex-direction: column; align-items: center; gap: 2px; }
+.verdict .actions .hero { width: min(100%, 420px); min-height: 60px; }
 .file [style*='--i'] { animation: file-in 0.42s cubic-bezier(0.2, 0.9, 0.3, 1.25) both; animation-delay: calc(var(--i) * var(--file-step, 0.3s)); }
 @keyframes file-in { from { opacity: 0; transform: translateY(12px) scale(0.96); } to { opacity: 1; transform: none; } }
 
 /* Téléphone couché : chiffres sur trois colonnes, boutons toujours à l'écran. */
 @media (max-height: 500px) {
-  .verdict h2 { font-size: 28px; margin: 2px 0 4px; }
+  .verdict h2 { font-size: 26px; margin: 2px 0 4px; }
   .verdict .exploit { font-size: 17px; margin-bottom: 6px; }
-  .verdict .tally { grid-template-columns: repeat(3, 1fr); max-width: none; margin-bottom: 6px; }
-  .verdict .actions { flex-direction: row; justify-content: center; position: sticky; bottom: -22px; margin: 6px -22px -22px; padding: 12px 22px; background: linear-gradient(180deg, rgba(232, 214, 174, 0), var(--parch-2) 34%); }
+  .verdict .tally { grid-template-columns: repeat(3, 1fr); gap: 0 14px; max-width: none; margin-bottom: 6px; }
+  .verdict .actions { flex-direction: row; justify-content: center; position: sticky; bottom: -17px; margin: 6px -17px -17px; padding: 10px 17px 5px; background: linear-gradient(180deg, rgba(232, 220, 192, 0), var(--parch) 34%); }
+  .verdict .actions .hero { width: auto; flex: 0 1 380px; min-height: 52px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .coach-hand, .coach-veil::after { animation: none; }
+  .chip.warn::after, .res.low::after { animation: none; }
   .file [style*='--i'] { animation: none; animation-delay: 0s; }
 }

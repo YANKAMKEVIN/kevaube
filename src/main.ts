@@ -4,6 +4,7 @@ import '@fontsource/cormorant-garamond/600-italic.css';
 import '@fontsource/nunito/600.css';
 import '@fontsource/nunito/700.css';
 import '@fontsource/nunito/800.css';
+import './chronique.css';
 import './style.css';
 import './grille.css';
 import { App } from './game/app';

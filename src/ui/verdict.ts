@@ -2,6 +2,8 @@ import type { World } from '../core/world';
 import { FILE_STEP_S, deathCauses, nextReward, performanceLine, verdictKicker, verdictStats, verdictTitle, type Verdict } from '../game/praise';
 import { $, clear, h } from './dom';
 import { illustration } from './illustrations';
+import { titre } from './chronique/lettrine';
+import { ligne, renvoi } from './chronique/ligne';
 import type { ScreenActions } from './screens';
 
 /** Ce que l'écran de fin retient d'un monde. */
@@ -31,7 +33,7 @@ export function renderEnd(w: World, won: boolean, act: ScreenActions): void {
       { class: `sheet parch verdict file ${won ? 'is-win' : 'is-lost'}`, testid: won ? 'victory' : 'defeat', style: `--file-step:${FILE_STEP_S}s` },
       (won ? illustration('victoire', 'illus wide') : null) ?? '',
       queued(h('div', { class: 'kicker', testid: 'surtitre' }, `${won ? '✦' : '✧'} ${verdictKicker(v)}`)),
-      queued(h('h2', {}, verdictTitle(v))),
+      queued(titre('h2', verdictTitle(v))),
       queued(h('p', { class: 'exploit', testid: 'exploit' }, performanceLine(v))),
       h('dl', { class: 'tally' }, ...verdictStats(v).map(([k, n]) => queued(h('div', {}, h('dt', {}, k), h('dd', {}, String(n)))))),
       queued(h('p', { class: 'suite', testid: 'suite' }, h('span', { 'aria-hidden': 'true' }, won ? '➜ ' : '☞ '), nextReward(v))),
@@ -39,9 +41,9 @@ export function renderEnd(w: World, won: boolean, act: ScreenActions): void {
         'div',
         { class: 'actions' },
         won
-          ? h('button', { class: 'btn primary hero', testid: 'free-play', onclick: () => act.freePlay() }, 'Continuer en mode libre')
-          : h('button', { class: 'btn primary hero', testid: 'retry', onclick: retry }, 'Refonder un village'),
-        h('button', { class: 'btn quiet', testid: 'end-title', onclick: () => act.toTitle() }, 'Écran titre'),
+          ? ligne({ label: 'Poursuivre la chronique', note: 'mode libre', testid: 'free-play', principale: true, onclick: () => act.freePlay() })
+          : ligne({ label: 'Refonder un village', testid: 'retry', principale: true, onclick: retry }),
+        renvoi({ label: 'Refermer la chronique', testid: 'end-title', onclick: () => act.toTitle() }),
       ),
     ),
   );

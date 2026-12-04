@@ -10,6 +10,7 @@ import type { Building, Colonist, Effect, Step } from '../core/state';
 import type { World } from '../core/world';
 import type { Host } from '../game/types';
 import { bar, h } from './dom';
+import { titre } from './chronique/lettrine';
 
 const ACTIVITY: Record<Effect, string> = {
   chop: 'abat un arbre',
@@ -47,7 +48,7 @@ export function activityLabel(c: Colonist): string {
   return 'dépose sa charge';
 }
 
-const needColor = (v: number): string => (v > 60 ? '#6f9a4a' : v > 30 ? '#e0a040' : '#b8442f');
+const needColor = (v: number): string => (v > 60 ? '#5f6b58' : v > 30 ? '#c9a24a' : '#e86a2a');
 
 function need(label: string, v: number): HTMLElement {
   return h('div', { class: 'need' }, h('span', {}, label), bar(v, needColor(v)), h('span', {}, String(Math.round(v))));
@@ -65,7 +66,7 @@ export function colonistPanel(host: Host, c: Colonist): HTMLElement[] {
   const out: HTMLElement[] = [];
   const partner = c.partnerId ? w.colonist(c.partnerId) : undefined;
   const home = c.homeId ? w.building(c.homeId) : undefined;
-  out.push(h('h3', {}, c.name), h('div', { class: 'muted' }, `${c.sex === 'f' ? 'Femme' : 'Homme'} · ${Math.floor(c.age)} ans · ${jobLabel(w, c)}`));
+  out.push(titre('h3', c.name), h('div', { class: 'muted' }, `${c.sex === 'f' ? 'Femme' : 'Homme'} · ${Math.floor(c.age)} ans · ${jobLabel(w, c)}`));
   out.push(h('p', { style: 'margin:6px 0;font-style:italic' }, `En ce moment : ${activityLabel(c)}.`));
   const tags = h('div');
   for (const t of c.traits) tags.append(h('span', { class: 'tag', title: TRAITS[t]?.desc ?? '' }, TRAITS[t]?.label ?? t));
@@ -97,7 +98,7 @@ export function colonistPanel(host: Host, c: Colonist): HTMLElement[] {
 export function buildingPanel(host: Host, b: Building): HTMLElement[] {
   const w = host.world;
   const d = BUILDINGS[b.type];
-  const out: HTMLElement[] = [h('h3', {}, d.label), h('p', { class: 'muted', style: 'margin:0 0 8px' }, d.desc)];
+  const out: HTMLElement[] = [titre('h3', d.label), h('p', { class: 'muted', style: 'margin:0 0 8px' }, d.desc)];
   if (isSite(b)) out.push(...sitePart(host, b));
   if (b.built) out.push(...builtPart(host, w, b));
   const actions = h('div', { class: 'actions', style: 'justify-content:flex-start' });

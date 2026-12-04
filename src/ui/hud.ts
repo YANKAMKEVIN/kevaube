@@ -8,6 +8,8 @@ import { $, clear, h, setText } from './dom';
 import { BuildDrawer } from './drawer';
 import { ICONS } from './icons';
 import { illustration } from './illustrations';
+import { lettrine, titre } from './chronique/lettrine';
+import { romain } from './chronique/texte';
 
 const ALWAYS: ResId[] = ['wood', 'stone', 'firewood', 'tools', 'clothes', 'herbs'];
 
@@ -25,6 +27,10 @@ const TOOLS: { id: string; label: string; icon: keyof typeof ICONS; modal?: Moda
 export class Hud {
   readonly root: HTMLElement;
   private chips: Record<string, HTMLElement> = {};
+  private dateEl = h('span', { class: 'jour' });
+  private hourEl = h('span', { class: 'heure' });
+  private glyphs: Record<string, HTMLElement> = {};
+  private values: Record<string, HTMLElement> = {};
   private resEls = new Map<ResId | 'food', HTMLElement>();
   private resbar!: HTMLElement;
   private chapterEl!: HTMLElement;
@@ -81,6 +87,12 @@ export class Hud {
     const host = this.host;
     const bar = h('div', { class: 'topbar' });
     const mk = (id: string, cls = 'chip'): HTMLElement => (this.chips[id] = h('div', { class: cls, testid: `chip-${id}` }));
+    // Mesures du registre : un glyphe passé à l'encre (voir `.gl`), puis la valeur.
+    const mesure = (id: string): HTMLElement => {
+      const el = mk(id);
+      el.append((this.glyphs[id] = h('i', { class: 'gl', 'aria-hidden': 'true' })), (this.values[id] = h('span')));
+      return el;
+    };
     const speed = h('div', { class: 'chip speed', testid: 'speed' });
     const speeds: [number, string][] = [
       [0, '❚❚'],
@@ -94,7 +106,8 @@ export class Hud {
       speed.append(b);
     }
     const menu = h('button', { class: 'chip', testid: 'menu', 'aria-label': 'Menu', onclick: () => host.openModal('menu') }, '☰');
-    bar.append(mk('title', 'chip title'), mk('date'), mk('temp'), mk('pop'), mk('mood'), mk('food'), h('div', { class: 'spacer' }), speed, menu);
+    mk('date').append(this.dateEl, this.hourEl);
+    bar.append(mk('title', 'chip title'), this.chips.date!, mesure('temp'), mesure('pop'), mesure('mood'), mesure('food'), h('div', { class: 'spacer' }), speed, menu);
     this.root.append(bar);
   }
 
@@ -152,20 +165,21 @@ export class Hud {
     const s = w.s;
     const c = calendar(s.tick);
     setText(this.chips.title!, s.villageName);
-    const narrow = window.innerWidth < 640;
-    setText(this.chips.date!, narrow ? `${SEASON_NAMES[c.season]} ${c.dayOfSeason} · An ${c.year} · ${formatHour(c)}` : `${formatDate(c)} · ${formatHour(c)}`);
+    // Sur téléphone, la date tient sur deux lignes (le jour, puis l'heure) à gauche des cases de cadence.
+    setText(this.dateEl, window.innerWidth < 640 ? `${SEASON_NAMES[c.season]} ${c.dayOfSeason} · An ${romain(c.year)}` : formatDate(c));
+    setText(this.hourEl, formatHour(c));
     const temp = Math.round(w.temperature(c));
-    setText(this.chips.temp!, `${temp < 0 ? '❄' : '☀'} ${temp} °C`);
+    this.mesure('temp', temp < 0 ? '❄' : '☀', `${temp} °C`);
     this.chips.temp!.classList.toggle('warn', temp < -4);
     const housing = housingCapacity(w);
-    setText(this.chips.pop!, `👪 ${s.colonists.length} · 🛏 ${housing}`);
+    this.mesure('pop', '👪', `${s.colonists.length} · ${housing} lits`);
     this.chips.pop!.title = 'Habitants · places dans les maisons';
     this.chips.pop!.classList.toggle('warn', s.colonists.length > housing);
     const mood = Math.round(averageMood(w));
-    setText(this.chips.mood!, `${mood >= 60 ? '😊' : mood >= 35 ? '😐' : '😟'} ${mood}`);
+    this.mesure('mood', mood >= 60 ? '😊' : mood >= 35 ? '😐' : '😟', String(mood));
     this.chips.mood!.classList.toggle('warn', mood < 35);
     const days = s.colonists.length ? w.foodTotal() / (s.colonists.length * 1.6) : 99;
-    setText(this.chips.food!, `🍲 ${Math.floor(days)} j`);
+    this.mesure('food', '🍲', `${Math.floor(days)} j`);
     this.chips.food!.title = 'Jours de vivres en réserve';
     this.chips.food!.classList.toggle('warn', days < 6);
     this.speedBtns.forEach((b, i) => b.classList.toggle('on', [0, 1, 2, 4][i] === host.speed));
@@ -177,11 +191,17 @@ export class Hud {
     this.layout();
   }
 
+  private mesure(id: string, glyphe: string, valeur: string): void {
+    setText(this.glyphs[id]!, glyphe);
+    setText(this.values[id]!, valeur);
+  }
+
   /** Empile barre d'état, ressources et chapitre quelle que soit la largeur (les rangées peuvent passer à la ligne). */
   private layout(): void {
     const top = this.root.querySelector('.topbar') as HTMLElement | null;
     if (!top) return;
-    const resTop = top.offsetTop + top.offsetHeight + 6;
+    // Le registre des réserves est cousu sous le bandeau de tête : pas d'intervalle.
+    const resTop = top.offsetTop + top.offsetHeight;
     if (this.resbar.style.top !== `${resTop}px`) this.resbar.style.top = `${resTop}px`;
     const chTop = resTop + this.resbar.offsetHeight + 8;
     if (this.chapterEl.style.top !== `${chTop}px`) this.chapterEl.style.top = `${chTop}px`;
@@ -241,7 +261,7 @@ export class Hud {
       if (this.chapterKey !== key) {
         this.chapterKey = key;
         clear(el);
-        el.append(h('div', { class: 'k' }, 'Mode libre'), h('h3', {}, 'Le Val brille'), h('p', { class: 'story' }, 'Le Grand Phare veille. Fais prospérer le village aussi longtemps que tu le souhaites.'));
+        el.append(h('div', { class: 'k' }, 'Mode libre'), titre('h3', 'Le Val brille'), h('p', { class: 'story' }, 'Le Grand Phare veille. Fais prospérer le village aussi longtemps que tu le souhaites.'));
       }
       return;
     }
@@ -259,7 +279,7 @@ export class Hud {
         h('li', { class: g.done ? 'done' : '' }, h('span', {}, g.done ? '✔' : '◇'), h('span', {}, g.label), h('span', {}, g.target > 1 ? `${Math.floor(g.cur)}/${g.target}` : ''), h('div', { class: 'bar' }, fill)),
       );
     }
-    el.append(illustration(`chapitre-${String(w.s.chapter + 1).padStart(2, '0')}`) ?? '', h('div', { class: 'k' }, `Chapitre ${w.s.chapter + 1} / ${CHAPTERS.length}`), h('h3', {}, ch.title), h('p', { class: 'story' }, ch.story), ul);
+    el.append(illustration(`chapitre-${String(w.s.chapter + 1).padStart(2, '0')}`) ?? '', h('div', { class: 'k' }, `Chapitre ${romain(w.s.chapter + 1)} sur ${romain(CHAPTERS.length)}`), titre('h3', ch.title), h('p', { class: 'story' }, ch.story), ul);
   }
 
   private updateDock(): void {
@@ -312,7 +332,7 @@ export class Hud {
 
   banner(kicker: string, title: string): void {
     clear(this.bannerEl);
-    this.bannerEl.append(h('div', { class: 'k' }, kicker), h('div', { class: 't' }, title));
+    this.bannerEl.append(h('div', { class: 'k' }, kicker), h('div', { class: 't' }, ...lettrine(title, true)));
     this.bannerEl.classList.add('show');
     window.clearTimeout(this.bannerTimer);
     this.bannerTimer = window.setTimeout(() => this.bannerEl.classList.remove('show'), 4200);
@@ -324,7 +344,8 @@ export class Hud {
       this.hintEl.classList.remove('show');
       return;
     }
-    this.hintEl.append(h('span', {}, content));
+    // Manicule d'imprimeur : elle désigne la consigne (un <i>, pour que le premier <span> reste le texte).
+    this.hintEl.append(h('i', { class: 'manicule', 'aria-hidden': 'true' }, '☞'), h('span', {}, content));
     if (action) this.hintEl.append(h('button', { class: 'btn small', onclick: action.run }, action.label));
     this.hintEl.classList.add('show');
   }
