@@ -152,6 +152,35 @@ async function checkHero(page, label, testid, h) {
   return b;
 }
 
+/** Feuillet de titre : le verbe de la ligne principale, les renvois, leurs noms accessibles, la braise. */
+async function checkFeuillet(page, label, testid, verbe, renvois) {
+  const hero = await page.$eval(`#title [data-testid=${testid}]`, (e) => ({ tag: e.tagName, type: e.type, name: e.getAttribute('aria-label'), text: e.textContent, initiale: e.querySelector('.lettrine.braise .lettre')?.textContent ?? '', h: e.getBoundingClientRect().height }));
+  ok(hero.tag === 'BUTTON' && hero.type === 'button', `${label} : la ligne principale est un vrai bouton`);
+  ok(hero.name === verbe || hero.name.startsWith(`${verbe}, `), `${label} : la ligne principale se nomme « ${verbe} » (« ${hero.name} »)`);
+  ok(hero.text.startsWith(verbe), `${label} : la lettrine ne coupe pas le libellé (« ${hero.text} »)`);
+  ok(hero.initiale === verbe[0], `${label} : lettrine de braise « ${verbe[0]} » (« ${hero.initiale} »)`);
+  ok(!/jouer$|^jouer|continuer/i.test(hero.name), `${label} : ni « Jouer » ni « Continuer » sur la ligne principale`);
+  const others = await page.$$eval('#title .title-more button', (els) => els.map((e) => ({ name: e.getAttribute('aria-label'), text: e.textContent, h: e.getBoundingClientRect().height, w: e.getBoundingClientRect().width, pied: e.querySelector('.pied')?.getAttribute('aria-hidden') })));
+  ok(JSON.stringify(others.map((o) => o.name)) === JSON.stringify(renvois), `${label} : renvois du feuillet (${others.map((o) => o.name).join(', ')})`);
+  ok(others.every((o) => o.h >= 48 && o.w >= 48 && o.pied === 'true' && o.text === o.name), `${label} : renvois d'au moins 48 px, pied-de-mouche hors du nom (${JSON.stringify(others)})`);
+  ok(hero.h >= 48, `${label} : ligne principale de ${hero.h} px de haut`);
+  ok((await page.$$eval('#title button .lettrine.braise', (e) => e.length)) === 1, `${label} : une seule lettrine de braise parmi les boutons`);
+  ok((await page.$eval('#title h1', (e) => e.getAttribute('aria-label') + '|' + e.textContent)) === 'Kevaube|Kevaube', `${label} : le titre se lit « Kevaube » malgré sa lettrine`);
+  // Clavier : la ligne principale prend le focus et le montre.
+  await page.focus(`#title [data-testid=${testid}]`);
+  ok(await page.$eval(`#title [data-testid=${testid}]`, (e) => e.matches(':focus') && getComputedStyle(e).outlineStyle !== 'none' && parseFloat(getComputedStyle(e).outlineWidth) >= 2), `${label} : focus clavier visible sur la ligne principale`);
+  await page.evaluate(() => document.activeElement?.blur());
+  // La braise respire ; en mouvement réduit, elle reste allumée sans bouger.
+  const lueur = () => page.$$eval('#title .lettrine .lueur', (els) => els.map((e) => ({ anim: getComputedStyle(e).animationName, opacity: Number(getComputedStyle(e).opacity) })));
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  let l = await lueur();
+  ok(l.length === 2 && l.every((x) => x.anim === 'braise'), `${label} : la braise respire sous le « K » et sous la ligne principale (${JSON.stringify(l)})`);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  l = await lueur();
+  ok(l.every((x) => x.anim === 'none' && x.opacity > 0.5), `${label} : mouvement réduit, braise fixe et allumée (${JSON.stringify(l)})`);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+}
+
 try {
   for (const [label, w, h] of PHONES) {
     step(`${label} : accueil, deux touchers, premier geste guidé`);
@@ -165,6 +194,7 @@ try {
 
     // ---- Accueil ----
     await checkHero(page, label, 'found-now', h);
+    await checkFeuillet(page, label, 'found-now', 'Ouvrir la chronique', ['Choisir ma terre', 'Comment jouer']);
     let bad = await smallTargets(page, '#title');
     ok(bad.length === 0, `${label}, accueil, cibles :\n  ${bad.join('\n  ')}`);
     ok((await page.$$('#title img.studio, #title .splash')).length === 0, `${label} : aucun logo de studio`);
@@ -242,6 +272,14 @@ try {
     await page.waitForTimeout(300);
     ok(!(await coach(page)).shown, `${label} : la main ne revient pas quand on rouvre « Bâtir »`);
 
+    // ---- Interface en jeu : parchemin et bois encré, plus aucune pastille arrondie ----
+    {
+      const radius = await page.$$eval('#hud .topbar, #hud .chip, #hud .res, #hud .dock, #hud .dock button, #hud .hint, #hud .chapter', (els) => els.map((e) => parseFloat(getComputedStyle(e).borderTopLeftRadius)));
+      ok(radius.length > 15 && radius.every((r) => r <= 2), `${label} : bandeau, registre, réglette et consigne à coins vifs (${Math.max(...radius)} px)`);
+      ok((await page.$eval('[data-testid=chapter] h3', (e) => `${e.getAttribute('aria-label')}|${e.textContent}|${e.querySelector('.lettrine .lettre')?.textContent}`)).split('|').every((v, i, a) => (i === 2 ? v === a[0][0] : v === a[0])), `${label} : le titre du chapitre porte sa lettrine sans perdre son nom`);
+      ok(/^Chapitre [IVX]+ sur XII$/.test(await page.$eval('[data-testid=chapter] .k', (e) => e.textContent)), `${label} : chapitre numéroté en chiffres romains`);
+    }
+
     // ---- Contrastes en partie, sur une carte blanche (tiroir ouvert) ----
     // La boucle d'images est arrêtée le temps de la mesure (comme onglet caché) : l'interface ne se redessine pas sous la capture.
     const freeze = (on) => page.evaluate((on) => window.__kevaube.app.onVisibility(on), on);
@@ -272,6 +310,8 @@ try {
     await page.reload();
     await page.waitForSelector('[data-testid=continue]');
     await checkHero(page, `${label}, partie gardée`, 'continue', h);
+    await checkFeuillet(page, `${label}, partie gardée`, 'continue', 'Reprendre le récit', ['Nouvelle chronique', 'Chroniques gardées', 'Comment jouer']);
+    ok(/^Reprendre le récit, .+ · jour \d+$/.test(await page.$eval('[data-testid=continue]', (e) => e.getAttribute('aria-label'))), `${label} : la ligne principale dit quel village et quel jour`);
     bad = await smallTargets(page, '#title');
     ok(bad.length === 0, `${label}, accueil avec partie gardée, cibles :\n  ${bad.join('\n  ')}`);
     const st2 = await page.addStyleTag({ content: WORST_CASE });

@@ -11,6 +11,9 @@ import { SLOTS, slotInfo, type Slot, type SlotStore } from '../core/save';
 import type { Host, ModalId } from '../game/types';
 import { activityLabel } from './panels';
 import { h } from './dom';
+import { titre } from './chronique/lettrine';
+import { ligne, renvoi } from './chronique/ligne';
+import { VERBES } from './chronique/texte';
 
 const SLOT_LABEL: Record<Slot, string> = { auto: 'Sauvegarde auto', '1': 'Emplacement 1', '2': 'Emplacement 2', '3': 'Emplacement 3' };
 
@@ -61,7 +64,7 @@ function research(host: Host, el: HTMLElement): void {
   const r = w.s.research;
   const avail = available(w);
   const schools = w.countBuilt('school');
-  el.append(h('h2', {}, 'Le savoir du Val'));
+  el.append(titre('h2', 'Le savoir du Val'));
   el.append(
     h(
       'p',
@@ -109,7 +112,7 @@ function people(host: Host, el: HTMLElement): void {
   const w = host.world;
   const cs = [...w.s.colonists].sort((a, b) => b.age - a.age);
   const adults = cs.filter(isAdult).length;
-  el.append(h('h2', {}, `Les gens du Val (${cs.length})`));
+  el.append(titre('h2', `Les gens du Val (${cs.length})`));
   el.append(h('p', { class: 'muted' }, `${adults} adultes, ${cs.length - adults} enfants · humeur moyenne ${Math.round(averageMood(w))} · ${w.s.stats.births} naissances, ${w.s.stats.deaths} décès depuis la fondation.`));
   const builders = w.s.reserveBuilders;
   el.append(
@@ -145,7 +148,7 @@ function people(host: Host, el: HTMLElement): void {
 function caravan(host: Host, el: HTMLElement): void {
   const w = host.world;
   const cv = w.s.caravan;
-  el.append(h('h2', {}, 'Caravanes'));
+  el.append(titre('h2', 'Caravanes'));
   if (!cv) {
     const days = Math.max(0, Math.ceil((w.s.nextCaravan - w.s.tick) / 1200));
     el.append(h('p', { class: 'muted' }, w.countBuilt('tradepost') ? `Aucune caravane en vue. La prochaine est attendue dans environ ${days} jours.` : "Aucune caravane en vue. Un comptoir attirera des marchands plus souvent et avec de meilleures offres."));
@@ -174,7 +177,7 @@ function caravan(host: Host, el: HTMLElement): void {
 function chronicle(host: Host, el: HTMLElement): void {
   const w = host.world;
   const st = w.s.stats;
-  el.append(h('h2', {}, `Chronique de ${w.s.villageName}`));
+  el.append(titre('h2', `Chronique de ${w.s.villageName}`));
   el.append(
     h(
       'div',
@@ -202,22 +205,22 @@ function chronicle(host: Host, el: HTMLElement): void {
 
 function menu(host: Host, el: HTMLElement): void {
   el.style.maxWidth = '420px';
-  el.append(h('h2', {}, 'Pause'));
+  el.append(titre('h2', 'Pause'));
   el.append(h('p', { class: 'muted' }, 'Le temps est suspendu sur le Val.'));
   const m = h('div', { class: 'menu', style: 'min-width:0' });
   m.append(
-    h('button', { class: 'btn primary', testid: 'resume', onclick: () => host.closeModal() }, 'Reprendre'),
-    h('button', { class: 'btn', testid: 'open-save', onclick: () => host.openModal('save') }, 'Sauvegarder'),
-    h('button', { class: 'btn', testid: 'open-options', onclick: () => host.openModal('options') }, 'Options'),
-    h('button', { class: 'btn', onclick: () => host.openModal('help') }, 'Comment jouer'),
-    h('button', { class: 'btn ghost', testid: 'quit', onclick: () => host.quitToTitle() }, 'Quitter vers le titre'),
+    ligne({ label: VERBES.reprendre, testid: 'resume', principale: true, onclick: () => host.closeModal() }),
+    ligne({ label: 'Consigner la partie', testid: 'open-save', onclick: () => host.openModal('save') }),
+    ligne({ label: 'Réglages', testid: 'open-options', onclick: () => host.openModal('options') }),
+    ligne({ label: 'Comment jouer', onclick: () => host.openModal('help') }),
+    ligne({ label: 'Refermer la chronique', note: 'retour au feuillet de titre', testid: 'quit', onclick: () => host.quitToTitle() }),
   );
   el.append(m);
 }
 
 function save(host: Host, el: HTMLElement, store: SlotStore): void {
   el.style.maxWidth = '560px';
-  el.append(h('h2', {}, 'Sauvegarder'));
+  el.append(titre('h2', 'Consigner la partie'));
   const list = h('div', { class: 'list' });
   for (const s of SLOTS) {
     if (s === 'auto') continue;
@@ -231,13 +234,13 @@ function save(host: Host, el: HTMLElement, store: SlotStore): void {
     );
   }
   el.append(list, h('p', { class: 'muted' }, `${slotLabel(store, 'auto')}. Le jeu sauvegarde seul à chaque aube.`));
-  el.append(h('div', { class: 'actions' }, h('button', { class: 'btn ghost', onclick: () => host.openModal('menu') }, 'Retour')));
+  el.append(h('div', { class: 'actions' }, renvoi({ label: 'Retour', cls: 'ghost', onclick: () => host.openModal('menu') })));
 }
 
 function options(host: Host, el: HTMLElement): void {
   el.style.maxWidth = '520px';
   const o = host.options;
-  el.append(h('h2', {}, 'Options'));
+  el.append(titre('h2', 'Réglages'));
   const slider = (label: string, v: number, set: (n: number) => void): HTMLElement => {
     const input = h('input', { type: 'range', min: 0, max: 100, value: Math.round(v * 100), style: 'flex:1', 'aria-label': label });
     input.addEventListener('input', () => set(Number(input.value) / 100));
@@ -252,7 +255,7 @@ function options(host: Host, el: HTMLElement): void {
   const toggle = (label: string, v: boolean, set: (b: boolean) => void): HTMLElement =>
     h('label', { class: 'row', style: 'margin:8px 0' }, h('input', { type: 'checkbox', checked: v, onchange: (e: Event) => set((e.target as HTMLInputElement).checked) }), h('span', {}, label));
   el.append(toggle('Sauvegarde automatique à l’aube', o.autosave, (b) => host.setOptions({ autosave: b })), toggle('Conseils du conteur', o.tutorial, (b) => host.setOptions({ tutorial: b })));
-  el.append(h('div', { class: 'actions' }, h('button', { class: 'btn ghost', onclick: () => host.openModal('menu') }, 'Retour')));
+  el.append(h('div', { class: 'actions' }, renvoi({ label: 'Retour', cls: 'ghost', onclick: () => host.openModal('menu') })));
 }
 
 export const HELP: [string, string][] = [
@@ -267,6 +270,6 @@ export const HELP: [string, string][] = [
 
 function help(el: HTMLElement): void {
   el.style.maxWidth = '640px';
-  el.append(h('h2', {}, 'Comment jouer'));
-  for (const [t, p] of HELP) el.append(h('h3', { style: 'margin-top:10px' }, t), h('p', { style: 'margin:2px 0' }, p));
+  el.append(titre('h2', 'Comment jouer'));
+  for (const [t, p] of HELP) el.append(titre('h3', t, { style: 'margin-top:10px' }), h('p', { style: 'margin:2px 0' }, p));
 }

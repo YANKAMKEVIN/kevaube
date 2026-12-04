@@ -4,6 +4,9 @@ import { TERRAIN, type Difficulty, type MapId } from '../core/state';
 import { VILLAGE_NAMES } from '../data/names';
 import { $, clear, h } from './dom';
 import { HELP, slotLabel } from './modals';
+import { titre } from './chronique/lettrine';
+import { ligne, renvoi } from './chronique/ligne';
+import { entreesTitre, type ActionTitre } from './chronique/texte';
 
 export interface ScreenActions {
   start(opts: { mapId: MapId; difficulty: Difficulty; villageName: string; seed: number }): void;
@@ -27,8 +30,9 @@ export function showScreen(id: ScreenId): void {
 }
 
 /**
- * Écran titre : le monde de démonstration tourne derrière. Un seul gros bouton sous le pouce
- * (fonder, ou continuer la partie gardée) ; le reste tient en une rangée de boutons discrets.
+ * Écran titre : un feuillet de chronique posé sur le village de démonstration, qui vit dans la vignette
+ * gravée au milieu de la page. Une seule ligne à lettrine de braise sous le pouce (ouvrir la chronique,
+ * ou reprendre le récit gardé) ; le reste tient en renvois discrets au pied du feuillet.
  */
 export function renderTitle(store: SlotStore, act: ScreenActions & { cont(): void; newGame(): void; foundNow(): void; openLoad(): void }): void {
   const el = $('#title');
@@ -42,31 +46,34 @@ export function renderTitle(store: SlotStore, act: ScreenActions & { cont(): voi
     const open = help.style.display === 'none';
     help.style.display = open ? 'block' : 'none';
     // Le focus suit : dans l'aide à l'ouverture, de retour sur son bouton à la fermeture.
-    (open ? closeHelp : howTo).focus({ preventScroll: true });
+    (open ? closeHelp : howTo()).focus({ preventScroll: true });
   };
-  const closeHelp = h('button', { class: 'btn', testid: 'title-help-close', onclick: toggleHelp }, 'Fermer');
-  const howTo = h('button', { class: 'btn quiet', testid: 'how-to', onclick: toggleHelp }, 'Comment jouer');
-  for (const [t, p] of HELP) help.append(h('h3', {}, t), h('p', {}, p));
+  const closeHelp = h('button', { class: 'btn', testid: 'title-help-close', onclick: toggleHelp }, 'Refermer');
+  for (const [t, p] of HELP) help.append(titre('h3', t), h('p', {}, p));
   help.append(h('div', { class: 'actions' }, closeHelp));
-  const hero = auto
-    ? h('button', { class: 'btn primary hero', testid: 'continue', onclick: () => act.cont() }, 'Continuer', h('small', {}, `${auto.village} · jour ${auto.day}`))
-    : // Premier lancement : un toucher et le village est fondé ; le choix de la terre reste à côté, en discret.
-      h('button', { class: 'btn primary hero', testid: 'found-now', onclick: () => act.foundNow() }, 'Fonder un village');
+  const run: Record<ActionTitre, () => void> = { reprendre: () => act.cont(), ouvrir: () => act.foundNow(), fonder: () => act.newGame(), charger: () => act.openLoad(), aide: toggleHelp };
+  const more = h('div', { class: 'title-more' });
+  const cta = h('div', { class: 'title-cta' });
+  for (const e of entreesTitre(auto, any)) {
+    if (e.principale) cta.append(ligne({ label: e.label, note: e.note, testid: e.testid, principale: true, onclick: run[e.action] }));
+    else more.append(renvoi({ label: e.label, testid: e.testid, onclick: run[e.action] }));
+  }
+  cta.append(more);
+  const howTo = (): HTMLElement => $('[data-testid=how-to]', more);
   el.append(
-    h('div', { class: 'logo' }, h('h1', {}, 'Kev', h('span', {}, 'aube')), h('p', {}, 'Chroniques d’un village au bout du monde')),
     h(
       'div',
-      { class: 'title-cta' },
-      hero,
+      { class: 'feuillet' },
       h(
         'div',
-        { class: 'title-more' },
-        h('button', { class: 'btn quiet', testid: 'new-game', onclick: () => act.newGame() }, auto ? 'Nouvelle partie' : 'Choisir ma terre'),
-        any ? h('button', { class: 'btn quiet', testid: 'load-game', onclick: () => act.openLoad() }, 'Charger') : null,
-        howTo,
+        { class: 'feuillet-tete' },
+        h('div', { class: 'reclame', 'aria-hidden': 'true' }, h('span', {}, 'Feuillet premier'), h('span', {}, 'Val d’Aube')),
+        h('div', { class: 'logo' }, titre('h1', 'Kevaube', {}, true), h('p', {}, 'Chroniques d’un village au bout du monde')),
       ),
+      // La vignette est une fenêtre découpée dans le feuillet : le village de démonstration y vit.
+      h('div', { class: 'vignette', 'aria-hidden': 'true' }, h('span', { class: 'vignette-legende' }, 'Le Val, gravé d’après nature')),
+      h('div', { class: 'feuillet-corps' }, cta, h('div', { class: 'credits' }, 'Un jeu de gestion de colonie · tout est dessiné par le code · sauvegarde locale sur cet appareil')),
     ),
-    h('div', { class: 'credits' }, 'Un jeu de gestion de colonie · tout est dessiné par le code · sauvegarde locale sur cet appareil'),
     help,
   );
 }
@@ -167,18 +174,18 @@ export function renderNewGame(act: ScreenActions): void {
     h(
       'div',
       { class: 'sheet parch found' },
-      h('h2', {}, 'Fonder un village'),
+      titre('h2', 'Fonder un village'),
       h('p', { class: 'muted intro' }, 'Huit colons, une charrette et un feu. Choisis la terre où tout commence.'),
       cards,
       mapDesc,
       h('div', { class: 'row' }, h('b', { class: 'lbl' }, 'Difficulté'), diffSeg),
       diffDesc,
-      h('div', { class: 'row name-row' }, h('b', { class: 'lbl' }, 'Nom du village'), name, h('button', { class: 'btn small ghost', testid: 'reroll', onclick: () => { act.click(); seed = (Math.random() * 2 ** 31) >>> 0; drawCards(); } }, h('span', { 'aria-hidden': 'true' }, '🎲 '), 'Autre terre')),
+      h('div', { class: 'row name-row' }, h('b', { class: 'lbl' }, 'Nom du village'), name, h('button', { class: 'btn small', testid: 'reroll', onclick: () => { act.click(); seed = (Math.random() * 2 ** 31) >>> 0; drawCards(); } }, 'Autre terre')),
       h(
         'div',
         { class: 'actions' },
-        h('button', { class: 'btn ghost', testid: 'found-back', onclick: () => act.toTitle() }, 'Retour'),
-        h('button', { class: 'btn primary hero', testid: 'start', onclick: () => act.start({ mapId, difficulty: diff, villageName: name.value.trim() || 'Aube', seed }) }, 'Allumer le premier feu'),
+        renvoi({ label: 'Retour', testid: 'found-back', cls: 'ghost', onclick: () => act.toTitle() }),
+        ligne({ label: 'Allumer le premier feu', testid: 'start', principale: true, onclick: () => act.start({ mapId, difficulty: diff, villageName: name.value.trim() || 'Aube', seed }) }),
       ),
     ),
   );
@@ -195,10 +202,10 @@ export function renderLoad(store: SlotStore, act: ScreenActions): void {
         'div',
         { class: 'item' },
         h('b', {}, slotLabel(store, s)),
-        info ? h('button', { class: 'btn small', testid: `load-${s}`, onclick: () => act.load(s) }, 'Charger') : null,
+        info ? h('button', { class: 'btn small', testid: `load-${s}`, onclick: () => act.load(s) }, 'Reprendre') : null,
         info ? h('button', { class: 'btn small ghost', testid: `del-${s}`, onclick: () => { act.remove(s); renderLoad(store, act); } }, 'Effacer') : null,
       ),
     );
   }
-  el.append(h('div', { class: 'sheet parch', style: 'max-width:640px' }, h('h2', {}, 'Reprendre une chronique'), list, h('div', { class: 'actions' }, h('button', { class: 'btn ghost', onclick: () => act.toTitle() }, 'Retour'))));
+  el.append(h('div', { class: 'sheet parch', style: 'max-width:640px' }, titre('h2', 'Chroniques gardées'), list, h('div', { class: 'actions' }, renvoi({ label: 'Retour', cls: 'ghost', onclick: () => act.toTitle() }))));
 }

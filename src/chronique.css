@@ -1,0 +1,142 @@
+/*
+ * Chronique gravée sur bois : la matière, le lettrage et la braise de Kevaube.
+ * Tout est encre (#23201C) sur parchemin (#E8DCC0) ; le vert-de-gris ne sert qu'aux choses accomplies,
+ * et la braise est la seule couleur vive : elle marque la lettrine principale, l'alerte et ce qui avance.
+ */
+@font-face {
+  font-family: 'IM Fell English SC';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('./fonts/im-fell-english-sc-latin-400-normal.woff2') format('woff2');
+}
+
+:root {
+  --ink: #23201c;
+  --ink-soft: #4a4338;
+  --parch: #e8dcc0;
+  --parch-2: #ddcfae;
+  --parch-3: #cdbd98;
+  --ember: #e86a2a;
+  --verdigris: #5f6b58;
+  /* Encres pour le texte sur parchemin (contraste d'au moins 4,5:1 sur --parch-2). */
+  --ember-ink: #8f3a0e;
+  --verdigris-ink: #3e4a39;
+  /* Vert-de-gris éclairci, lisible sur le bois encré. */
+  --verdigris-pale: #a9b3a2;
+  --filet: rgba(35, 32, 28, 0.45);
+  --filet-fin: rgba(35, 32, 28, 0.22);
+  --shadow: 0 10px 26px rgba(12, 10, 8, 0.45);
+  --font-title: 'IM Fell English SC', 'Cormorant Garamond', Georgia, serif;
+  --font-text: 'Cormorant Garamond', Georgia, serif;
+  --font-ui: 'Nunito', system-ui, sans-serif;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* ---------- Matière 1 : la page de chronique (parchemin, double filet gravé) ---------- */
+.parch {
+  background-color: var(--parch);
+  background-image:
+    radial-gradient(ellipse at 12% 0%, rgba(255, 250, 235, 0.5), transparent 55%),
+    radial-gradient(ellipse at 100% 100%, rgba(120, 95, 50, 0.16), transparent 60%),
+    repeating-linear-gradient(0deg, rgba(90, 70, 40, 0.035) 0 1px, transparent 1px 3px);
+  color: var(--ink);
+  border-radius: 2px;
+  box-shadow: 0 0 0 1.5px var(--ink), inset 0 0 0 4px var(--parch), inset 0 0 0 5px var(--filet), var(--shadow);
+}
+.parch h2, .parch h3 { font-family: var(--font-title); font-weight: 400; margin: 0 0 6px; color: var(--ink); letter-spacing: 0.02em; }
+.parch h2 { font-size: 27px; line-height: 1.15; }
+.parch h3 { font-size: 20px; line-height: 1.15; }
+.parch .muted { color: var(--ink-soft); font-size: 13px; }
+
+/* ---------- Matière 2 : le bois encré (bloc de graveur, tailles claires) ---------- */
+.bois {
+  background-color: var(--ink);
+  background-image: repeating-linear-gradient(102deg, rgba(232, 220, 192, 0.05) 0 1px, transparent 1px 5px);
+  color: var(--parch);
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1px rgba(232, 220, 192, 0.3), 0 6px 16px rgba(12, 10, 8, 0.4);
+}
+
+/* ---------- Lettrine : l'initiale dans son bloc de bois ---------- */
+.lettrine {
+  position: relative; display: inline-grid; place-items: center; vertical-align: -0.28em;
+  width: 1.42em; height: 1.42em; margin-right: 0.14em; flex: none; overflow: hidden;
+  background-color: var(--ink);
+  background-image: repeating-linear-gradient(45deg, rgba(232, 220, 192, 0.09) 0 1px, transparent 1px 4px);
+  color: var(--parch); font-family: var(--font-title); font-weight: 400; line-height: 1; letter-spacing: 0;
+  box-shadow: inset 0 0 0 2px var(--ink), inset 0 0 0 3px rgba(232, 220, 192, 0.55);
+}
+.lettrine .lettre { position: relative; font-size: 1.08em; }
+/* La braise : l'initiale rougeoie, une lueur respire au fond du bloc (opacité et échelle seulement). */
+.lettrine.braise { color: var(--ember); background-image: none; }
+.lettrine .lueur {
+  /* En retrait du filet intérieur : la lueur ne touche jamais le bord du bloc. */
+  position: absolute; inset: 6px;
+  background: radial-gradient(circle at 50% 80%, rgba(232, 106, 42, 0.55), rgba(232, 106, 42, 0.16) 50%, rgba(232, 106, 42, 0) 85%);
+  opacity: 0.55; transform-origin: 50% 80%; animation: braise 3.4s ease-in-out infinite alternate; will-change: opacity, transform;
+}
+@keyframes braise {
+  0% { opacity: 0.3; transform: scale(0.9); }
+  55% { opacity: 0.85; transform: scale(1.04); }
+  100% { opacity: 1; transform: scale(1.1); }
+}
+
+/* ---------- Boutons ---------- */
+/* Cartouche gravé : un rectangle à pans coupés, cerné d'un double filet. */
+.btn {
+  position: relative; border: 0; border-radius: 0; min-height: 48px; padding: 9px 18px;
+  font-family: var(--font-title); font-weight: 400; font-size: 16px; letter-spacing: 0.03em; color: var(--ink);
+  background:
+    linear-gradient(135deg, transparent 3.9px, var(--ink) 3.9px 5.4px, transparent 5.4px) top left / 12px 12px no-repeat,
+    linear-gradient(225deg, transparent 3.9px, var(--ink) 3.9px 5.4px, transparent 5.4px) top right / 12px 12px no-repeat,
+    linear-gradient(315deg, transparent 3.9px, var(--ink) 3.9px 5.4px, transparent 5.4px) bottom right / 12px 12px no-repeat,
+    linear-gradient(45deg, transparent 3.9px, var(--ink) 3.9px 5.4px, transparent 5.4px) bottom left / 12px 12px no-repeat,
+    var(--parch);
+  box-shadow: inset 0 0 0 1.5px var(--ink), inset 0 0 0 4px var(--parch), inset 0 0 0 5px var(--filet-fin);
+  clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px);
+  transition: transform 0.12s ease, background-color 0.12s ease;
+}
+.btn:hover { background-color: #f1e7cf; }
+.btn:active { transform: translateY(1px); }
+.btn.small { padding: 6px 14px; font-size: 15px; }
+.btn[disabled] { opacity: 0.5; cursor: not-allowed; }
+
+/* Ligne de chronique : une lettrine, le libellé, un filet dessous. Elle remplace le gros bouton. */
+.btn.ligne {
+  display: flex; align-items: center; gap: 7px; width: 100%; min-height: 52px; padding: 4px 10px 4px 0; text-align: left;
+  background: none; box-shadow: none; clip-path: none; border-bottom: 1px solid var(--filet); font-size: 19px; line-height: 1.1;
+}
+.btn.ligne:hover { background: rgba(35, 32, 28, 0.06); }
+.btn.ligne .lettrine { width: 42px; height: 42px; margin: 0; font-size: 28px; vertical-align: 0; }
+.ligne-texte { flex: 1; min-width: 0; }
+.ligne-texte small { display: block; margin-top: 3px; font-family: var(--font-text); font-style: italic; font-weight: 600; font-size: 15px; letter-spacing: 0; color: var(--ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* La ligne principale d'un écran : lettrine de braise, double filet dessus et dessous. */
+.btn.hero { min-width: 260px; min-height: 60px; padding: 5px 10px 5px 0; font-size: 22px; border-top: 3px double var(--ink); border-bottom: 3px double var(--ink); }
+.btn.hero .lettrine { width: 46px; height: 46px; font-size: 31px; }
+.btn.hero:hover { background: rgba(232, 106, 42, 0.1); }
+
+/* Renvoi discret : un pied-de-mouche et le libellé, souligné de points. */
+.btn.quiet, .btn.ghost {
+  display: inline-flex; align-items: center; gap: 7px; min-height: 48px; padding: 6px 8px; font-size: 15px;
+  background: none; box-shadow: none; clip-path: none; color: var(--ink);
+}
+.btn.quiet:hover, .btn.ghost:hover { background: rgba(35, 32, 28, 0.07); }
+.btn .pied { color: var(--ember-ink); font-size: 1.1em; line-height: 1; }
+.btn .pied::before { content: '¶'; }
+.btn.ghost.small { min-height: 44px; text-decoration: underline dotted; text-underline-offset: 4px; }
+
+/* ---------- Clavier : contour de focus visible partout ---------- */
+/* Encre épaisse sur le parchemin, braise sur le bois et sur la carte. Les cartouches à pans coupés le portent en dedans. */
+:focus-visible { outline: 3px solid var(--ember); outline-offset: 2px; }
+.parch :focus-visible, .feuillet :focus-visible, .topbar :focus-visible { outline-color: var(--ink); }
+.btn:focus-visible { outline: 3px solid var(--ink); outline-offset: -5px; }
+.btn.ligne:focus-visible { outline-offset: 1px; }
+canvas#world:focus, canvas#world:focus-visible { outline: none; }
+
+/* ---------- Mouvement réduit : la braise ne respire plus, elle reste allumée ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .lettrine .lueur { animation: none; opacity: 0.7; transform: none; }
+  .btn { transition: none; }
+}
